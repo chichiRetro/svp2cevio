@@ -103,6 +103,7 @@ footer{margin:56px 0 0;padding:22px 0 36px;border-top:1px solid var(--line);font
  <div class="opts">
   <label><input type="checkbox" id="pitch" checked> ピッチ線を書き出す</label>
   <label><input type="checkbox" id="merge" checked> 一瞬だけの装飾ノートを次の「ー」とまとめる</label>
+  <label><input type="checkbox" id="tame" checked> フレーズ末尾の跳ね上がり・落ち込みを抑える</label>
   <label><input type="checkbox" id="snap"> 楽譜の音高を実際の音程に直す（通常オフ）</label>
  </div>
  <div id="out" aria-live="polite"></div>
@@ -152,6 +153,7 @@ footer{margin:56px 0 0;padding:22px 0 36px;border-top:1px solid var(--line);font
 <li>「br」や「ry」「aha」「eha」「oha」「uha」など SynthV 独自の記号ノートは、CeVIO ／ VoiSona では機能しないため除外します。</li>
 <li>音素で語尾に子音を足したノート（例：「で」に d e s）は、VoiSona では「です’」（全角アポストロフィで母音を落とす書き方）に、CeVIO では「です」に変換します。後ろに伸ばし（「-」）が続く場合は、子音が伸ばしの最後に来るよう1つのノートにまとめます。「.d a cl」のような音素直接入力はかなに直します。</li>
 <li>ノートの外側（フレーズ終わりの後ろ・ブレス区間）の SynthV ピッチは書き出さず、語尾は最後の音程を少しだけ保持します。</li>
+<li>「フレーズ末尾の跳ね上がり・落ち込みを抑える」（標準オン）：フレーズ最後のノートの終わり 0.12 秒で、楽譜の音に一度届いたあと ±1 半音より外れる部分を抑えます。SynthV では声が消えかけて聞こえない部分ですが、CeVIO ／ VoiSona でははっきり歌われて「音が飛ぶ」原因になります。</li>
 <li>テンポ変更のある曲は理論上対応していますが、テンポ一定の曲でしか確認していません。</li>
 </ul></div>
 </section>
@@ -356,6 +358,31 @@ footer{margin:56px 0 0;padding:22px 0 36px;border-top:1px solid var(--line);font
     tr.notes = out; tr.stats.notes = out.length; tr.stats.joinedForeign = joined;
   }
 
+
+  // フレーズ最後のノートの末尾で、SynthV のピッチが楽譜の音から大きく外れて
+  // 跳ね上がる／落ち込む部分を、楽譜の音 ±1 半音に収める（SynthV では息に消える部分）
+  var TAIL_SEC = 0.12, TAIL_RANGE = 1.0, PHRASE_GAP = 0.05;
+  function tameTails(tr, axis) {
+    var ns = tr.notes, pts = tr.points, tamed = 0;
+    for (var i = 0; i < ns.length; i++) {
+      var n = ns[i], nx = ns[i + 1];
+      var e = axis.blickToSec(n.end), a = axis.blickToSec(n.start);
+      if (nx && axis.blickToSec(nx.start) - e <= PHRASE_GAP) continue;
+      var from = Math.max(a, e - TAIL_SEC), lo = n.key - TAIL_RANGE, hi = n.key + TAIL_RANGE;
+      // 楽譜の音に一度届いてから外れていく部分だけを抑える（届く前のしゃくりは触らない）
+      var reached = false;
+      for (var j = 0; j < pts.length; j++) {
+        var q = pts[j];
+        if (q.sec < a || q.sec > e + 0.06) continue;
+        if (!reached) { if (q.key >= lo && q.key <= hi) reached = true; continue; }
+        if (q.sec < from) continue;
+        var k = Math.min(hi, Math.max(lo, q.key));
+        if (k !== q.key) { pts[j] = { sec: q.sec, key: k }; tamed++; }
+      }
+    }
+    tr.stats.tamedTail = tamed;
+  }
+
   // ---- SVP 解析 ----
   function parseSvp(text, opts) {
     var d = JSON.parse(text.replace(/\u0000+$/, ""));
@@ -413,6 +440,7 @@ footer{margin:56px 0 0;padding:22px 0 36px;border-top:1px solid var(--line);font
                     stats: { notes: fixed.length, codas: codas, droppedBreath: dropped, trimmedOverlaps: trimmed, pitchPoints: bakedPoints } });
     });
     tracks.forEach(function (tr) { joinForeignExtensions(tr); });
+    if (!opts || opts.tameTails !== false) tracks.forEach(function (tr) { tameTails(tr, axis); });
     tracks.forEach(function (tr) { tidyScore(tr, axis, !!(opts && opts.snapKeys), !(opts && opts.tidy === false)); });
     return { axis: axis, meter: meter, tracks: tracks };
   }
@@ -653,7 +681,7 @@ drop.ondragover=e=>{e.preventDefault();drop.classList.add("on")};
 drop.ondragleave=()=>drop.classList.remove("on");
 drop.ondrop=e=>{e.preventDefault();drop.classList.remove("on");if(e.dataTransfer.files[0])load(e.dataTransfer.files[0])};
 file.onchange=()=>file.files[0]&&load(file.files[0]);
-["pitch","merge","snap"].forEach(id=>$(id).onchange=()=>last&&run());
+["pitch","merge","tame","snap"].forEach(id=>$(id).onchange=()=>last&&run());
 function load(f){f.text().then(t=>{last={name:f.name,text:t};run()})}
 function sparkline(tr,axis){
  const W=600,H=84,ns=tr.notes;if(!ns.length)return"";
@@ -667,7 +695,7 @@ function sparkline(tr,axis){
 }
 function run(){
  try{
-  const o={tidy:$("merge").checked,snapKeys:$("snap").checked},po={pitch:$("pitch").checked};
+  const o={tidy:$("merge").checked,snapKeys:$("snap").checked,tameTails:$("tame").checked},po={pitch:$("pitch").checked};
   const p1=svp2ccs.parseSvp(last.text,o),ccs=svp2ccs.buildCcs(p1,po);
   const p2=svp2ccs.parseSvp(last.text,o),ts=svp2ccs.buildTssln(p2,po);
   const baked=p1.tracks.some(x=>x.stats.pitchPoints>0);
