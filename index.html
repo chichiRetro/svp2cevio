@@ -1,100 +1,173 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SVP→CeVIO/VoiSona 変換キット</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&family=Noto+Sans+JP:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-/* VOICE: 落ち着いた道具の説明書 / IDEA: 楽譜の見開き / TYPE: system sans */
-:root{color-scheme:light dark;--bg:light-dark(#fbfaf7,#141414);--card:light-dark(#fff,#1d1d1d);--ink:light-dark(#1a1a1a,#ececec);--mut:light-dark(#5f5f5f,#a8a8a8);--line:light-dark(#e3e0d8,#333);--ac:#0d7680;--warn:#b3261e}
+/* VOICE: 明るく頼れる制作ツール / IDEA: ピアノロールの上を流れるピッチ線 / PICTURE: ドロップ面そのものがピッチ線の譜面、読み込むと各トラックの実ピッチを描画 / COLOUR: ピンク→バイオレット→ティール（告知画像と共通）/ TYPE: M PLUS Rounded 1c 見出し + Noto Sans JP 本文 / LAYOUT: 変換ツールが主役、説明は下に静かに */
+:root{color-scheme:light dark;
+--bg:light-dark(#FBF8FF,#120F1C);--panel:light-dark(#FFFFFF,#1C1829);--ink:light-dark(#2A2147,#EEEAFB);--mut:light-dark(#6B6290,#A9A2C7);--line:light-dark(#E7E1F5,#2F2944);
+--pink:#FF5FA8;--vio:#8B6CFF;--teal:#1FB5A6;--grid:light-dark(#EFEAF8,#241F35)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 system-ui,"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif}
-main{max-width:860px;margin:0 auto;padding:28px 18px 60px}
-h1{font-size:clamp(26px,4vw,36px);line-height:1.2;margin:0 0 6px}
-h2{font-size:22px;margin:40px 0 10px;padding-top:6px;border-top:2px solid var(--ink)}
-h3{font-size:17px;margin:20px 0 6px}
-.lead{color:var(--mut);margin:0 0 18px}
-nav{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 22px;font-size:14px}
-nav a{color:var(--ac)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
-#drop{border:2px dashed var(--ac);border-radius:12px;padding:34px 14px;text-align:center;cursor:pointer;font-weight:600}
-#drop.on{background:color-mix(in srgb,var(--ac) 12%,transparent)}
-label.opt{display:flex;gap:8px;align-items:center;margin:10px 0;font-size:15px}
-input[type=checkbox]{width:20px;height:20px}
-.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
-.btn{display:inline-flex;align-items:center;min-height:44px;padding:10px 18px;border-radius:8px;background:var(--ac);color:#fff;text-decoration:none;font-weight:600}
-.btn:focus-visible,#drop:focus-visible{outline:3px solid color-mix(in srgb,var(--ac) 50%,transparent);outline-offset:2px}
-table{width:100%;border-collapse:collapse;margin:14px 0;font-size:14px}
-td,th{border-bottom:1px solid var(--line);padding:6px;text-align:right}td:first-child,th:first-child{text-align:left}
-.scroll{overflow-x:auto}
-.ok{color:var(--ac);font-weight:600}.warn{color:var(--warn);font-weight:600}
-ol li,ul li{margin:4px 0}
-code{background:color-mix(in srgb,var(--ink) 8%,transparent);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere;font-size:14px}
-.note{border-left:4px solid var(--ac);padding:4px 12px;margin:12px 0;color:var(--mut)}
-.danger{border-left-color:var(--warn)}
-footer{margin-top:40px;font-size:13px;color:var(--mut)}
-</style></head><body><main>
-<h1>Synthesizer V → CeVIO AI / VoiSona 変換キット</h1>
-<p class="lead">SynthV の AI が歌っている「実際のピッチ」をそのまま CeVIO AI（.ccs）と VoiSona（.tssln）に持っていくための道具です。ファイルはこのパソコンの中だけで処理され、どこにも送信されません。</p>
-<p class="btns"><a class="btn" href="https://chichiretro.github.io/svp2cevio/download/svp2cevio_kit_v1.1.zip">キット一式をダウンロード（zip）</a></p>
-<nav class="scroll"><a href="#convert">変換する</a><a href="#install">インストール</a><a href="#howto">使い方</a><a href="#after">変換後の扱い</a><a href="#limits">できないこと</a><a href="#trouble">困ったとき</a><a href="#license">ライセンス</a></nav>
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Noto Sans JP",system-ui,"Hiragino Sans","Yu Gothic UI",sans-serif;overflow-x:clip}
+a{color:var(--vio)}
+.wrap{max-width:1120px;margin:0 auto;padding:0 max(4vw,16px)}
+.hero{position:relative;overflow:hidden;background:linear-gradient(120deg,color-mix(in srgb,var(--pink) 16%,var(--bg)),color-mix(in srgb,var(--vio) 14%,var(--bg)) 55%,color-mix(in srgb,var(--teal) 16%,var(--bg)))}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center;padding-top:clamp(24px,4vw,44px);padding-bottom:clamp(88px,10vw,120px)}
+h1{font:800 clamp(28px,4.4vw,48px)/1.12 "M PLUS Rounded 1c",sans-serif;margin:0 0 10px;text-wrap:balance;color:var(--ink)}
+h1 .arrow{background:linear-gradient(90deg,var(--pink),var(--vio),var(--teal));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{margin:0 0 18px;color:var(--mut);max-width:62ch}
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px;padding:0;list-style:none}
+.pills li{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:14px;font-weight:600}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 20px;border-radius:12px;border:0;font:700 16px "Noto Sans JP",sans-serif;cursor:pointer;text-decoration:none;color:#fff;background:var(--vio);box-shadow:0 6px 18px color-mix(in srgb,var(--vio) 35%,transparent)}
+.btn.ghost{background:var(--panel);color:var(--ink);border:1px solid var(--line);box-shadow:none}
+.btn.pink{background:var(--pink);box-shadow:0 6px 18px color-mix(in srgb,var(--pink) 35%,transparent)}
+.btn.teal{background:var(--teal);box-shadow:0 6px 18px color-mix(in srgb,var(--teal) 35%,transparent)}
+.btn:focus-visible,.drop:focus-visible,summary:focus-visible{outline:3px solid color-mix(in srgb,var(--vio) 55%,transparent);outline-offset:3px}
+.mascot{width:clamp(110px,14vw,170px);height:auto}
+@media(prefers-reduced-motion:no-preference){.mascot{animation:bob 3.2s ease-in-out infinite}@keyframes bob{50%{transform:translateY(-8px)}}}
+.tool{position:relative;margin-top:-72px;z-index:2}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:22px;box-shadow:0 18px 50px -20px color-mix(in srgb,var(--vio) 45%,transparent)}
+.tool .card{padding:clamp(16px,2.4vw,28px)}
+.drop{position:relative;display:grid;place-items:center;min-height:230px;border-radius:16px;cursor:pointer;overflow:hidden;
+ background:repeating-linear-gradient(0deg,var(--grid) 0 1px,transparent 1px 28px),var(--bg);border:2px dashed color-mix(in srgb,var(--vio) 55%,transparent);transition:border-color .2s,background-color .2s}
+.drop.on{border-color:var(--pink);background-color:color-mix(in srgb,var(--pink) 10%,var(--bg))}
+.drop svg.wave{position:absolute;inset:0;width:100%;height:100%;opacity:.55;pointer-events:none}
+.drop .msg{position:relative;text-align:center;padding:16px;font-weight:800;font-size:clamp(17px,2.2vw,21px)}
+.drop .msg small{display:block;font-weight:400;font-size:14px;color:var(--mut);margin-top:4px}
+.opts{display:flex;flex-wrap:wrap;gap:8px 22px;margin:16px 2px 4px}
+.opts label{display:flex;gap:8px;align-items:center;font-size:15px;cursor:pointer}
+.opts input{width:20px;height:20px;accent-color:var(--vio)}
+.status{display:flex;align-items:center;gap:10px;margin:18px 0 6px;font-weight:700}
+.dot{width:12px;height:12px;border-radius:50%;flex:none}
+.ok .dot{background:var(--teal)}.warn .dot{background:var(--pink)}
+.warn{color:var(--pink)}
+.tracks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:12px;margin:12px 0}
+.trk{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--bg)}
+.trk h3{margin:0 0 2px;font:800 16px "M PLUS Rounded 1c",sans-serif}
+.trk .meta{font-size:13px;color:var(--mut)}
+.trk svg{display:block;width:100%;height:84px;margin-top:8px}
+.saves{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+.savemsg{min-height:1.5em;color:var(--mut);font-size:14px;margin:8px 0 0}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:clamp(28px,4vw,48px) 0 0;padding:0;list-style:none;counter-reset:s}
+.steps li{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px 18px 16px 64px;counter-increment:s}
+.steps li::before{content:counter(s);position:absolute;left:16px;top:16px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:800 17px "M PLUS Rounded 1c";color:#fff;background:var(--c,var(--vio))}
+.steps b{display:block;font:800 17px "M PLUS Rounded 1c",sans-serif;margin-bottom:2px}
+.steps span{font-size:14px;color:var(--mut)}
+nav.jump{display:flex;flex-wrap:wrap;gap:6px 16px;margin:28px 0 0;font-size:14px;font-weight:600}
+section.doc{margin-top:clamp(32px,4vw,52px)}
+h2{font:800 clamp(22px,2.6vw,28px)/1.25 "M PLUS Rounded 1c",sans-serif;margin:0 0 12px;display:flex;align-items:center;gap:10px}
+h2::before{content:"";width:10px;height:26px;border-radius:5px;background:var(--c,var(--vio))}
+h3.s{font:800 17px "M PLUS Rounded 1c",sans-serif;margin:18px 0 4px}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px 20px}
+.box p:first-child,.box h3:first-child{margin-top:0}
+ol,ul{padding-left:1.3em}li{margin:4px 0}
+code{background:color-mix(in srgb,var(--vio) 12%,transparent);padding:1px 6px;border-radius:6px;font-size:14px;overflow-wrap:anywhere}
+.callout{border-radius:14px;padding:12px 16px;margin:14px 0;background:color-mix(in srgb,var(--pink) 12%,transparent);border:1px solid color-mix(in srgb,var(--pink) 35%,transparent)}
+details{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px 16px;margin:8px 0}
+summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px}
+details p{margin:0 0 12px;color:var(--mut)}
+footer{margin:56px 0 0;padding:22px 0 36px;border-top:1px solid var(--line);font-size:13px;color:var(--mut)}
+@media(max-width:760px){.steps,.cols{grid-template-columns:minmax(0,1fr)}.hero .wrap{grid-template-columns:minmax(0,1fr)}.mascot{display:none}}
+</style></head><body>
+<header class="hero"><div class="wrap">
+ <div>
+  <h1>SynthV のAIピッチを<br><span class="arrow">CeVIO AI ／ VoiSona</span> へ</h1>
+  <p class="sub">Synthesizer V の AI が実際に歌っているピッチを、そのままピッチ線として引っ越しする変換キットです。ファイルはこのブラウザの中だけで処理され、どこにも送信されません。</p>
+  <ul class="pills"><li>AIピッチを丸ごと焼き込み</li><li>.ccs ／ .tssln を同時に書き出し</li><li>無料・インストール不要</li></ul>
+  <a class="btn ghost" href="https://chichiretro.github.io/svp2cevio/download/svp2cevio_kit_v1.1.zip">キット一式をダウンロード（zip）</a>
+ </div>
+ <svg class="mascot" viewBox="-110 -140 220 250" aria-hidden="true">
+  <ellipse cx="0" cy="96" rx="70" ry="12" fill="#6B5BA8" opacity=".15"/>
+  <path d="M44,-40 L44,-120 C70,-110 92,-96 98,-66 C84,-84 66,-90 54,-92 L54,-40Z" fill="#3B2F63"/>
+  <circle cx="0" cy="10" r="74" fill="#FFF6FB" stroke="#3B2F63" stroke-width="6"/>
+  <ellipse cx="-38" cy="-30" rx="18" ry="10" fill="#fff" opacity=".9"/>
+  <ellipse cx="-26" cy="4" rx="9" ry="12" fill="#3B2F63"/><ellipse cx="26" cy="4" rx="9" ry="12" fill="#3B2F63"/>
+  <circle cx="-23" cy="-1" r="3.5" fill="#fff"/><circle cx="29" cy="-1" r="3.5" fill="#fff"/>
+  <ellipse cx="-48" cy="28" rx="14" ry="8" fill="#FF9CC8" opacity=".8"/><ellipse cx="48" cy="28" rx="14" ry="8" fill="#FF9CC8" opacity=".8"/>
+  <path d="M-12,28 Q0,42 12,28" fill="none" stroke="#3B2F63" stroke-width="5" stroke-linecap="round"/>
+  <path d="M-66,24 C-84,10 -90,-4 -92,-14 M66,24 C82,14 90,0 94,-10 M-30,80 L-34,96 M30,80 L34,96" fill="none" stroke="#3B2F63" stroke-width="6" stroke-linecap="round"/>
+ </svg>
+</div></header>
 
-<section id="convert" class="card">
-<h2 style="border:0;margin-top:0;padding:0">変換する</h2>
-<div id="drop" tabindex="0" role="button">焼き込み済みの .svp をここにドロップ／クリックして選択<input type="file" id="file" accept=".svp" hidden></div>
-<label class="opt"><input type="checkbox" id="pitch" checked> ピッチ線を書き出す</label>
-<label class="opt"><input type="checkbox" id="merge" checked> 一瞬だけの装飾ノートを次の「ー」とまとめる（切れ目が減ってなめらかに）</label>
-<label class="opt"><input type="checkbox" id="snap"> 楽譜の音高を実際に歌っている音程に直す（通常はオフ推奨）</label>
-<div id="out" aria-live="polite"></div>
+<main class="wrap">
+<section class="tool" id="convert"><div class="card">
+ <div class="drop" id="drop" tabindex="0" role="button" aria-label="焼き込み済みの .svp を選択">
+  <svg class="wave" viewBox="0 0 1000 230" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#FF5FA8"/><stop offset=".5" stop-color="#8B6CFF"/><stop offset="1" stop-color="#1FB5A6"/></linearGradient></defs>
+   <path id="wv" fill="none" stroke="url(#g)" stroke-width="5" stroke-linecap="round"/></svg>
+  <div class="msg">焼き込み済みの .svp をここにドロップ<small>またはクリックしてファイルを選択</small></div>
+  <input type="file" id="file" accept=".svp" hidden>
+ </div>
+ <div class="opts">
+  <label><input type="checkbox" id="pitch" checked> ピッチ線を書き出す</label>
+  <label><input type="checkbox" id="merge" checked> 一瞬だけの装飾ノートを次の「ー」とまとめる</label>
+  <label><input type="checkbox" id="snap"> 楽譜の音高を実際の音程に直す（通常オフ）</label>
+ </div>
+ <div id="out" aria-live="polite"></div>
+</div></section>
+
+<ol class="steps">
+ <li style="--c:var(--pink)"><b>スクリプトを入れる</b><span>キットの install を実行して SynthV で再スキャン</span></li>
+ <li style="--c:var(--vio)"><b>AIピッチを焼き込む</b><span>コピーしたプロジェクトで実行し、別名保存</span></li>
+ <li style="--c:var(--teal)"><b>ここで変換</b><span>.svp をドロップして .ccs ／ .tssln を保存</span></li>
+</ol>
+
+<nav class="jump" aria-label="目次"><a href="#install">インストール</a><a href="#howto">使い方</a><a href="#after">変換後の扱い</a><a href="#limits">変換のルール</a><a href="#trouble">困ったとき</a><a href="#license">ライセンス</a></nav>
+
+<section class="doc" id="install" style="--c:var(--pink)"><h2>インストール</h2>
+<p>必要なもの：<b>Synthesizer V Studio 2 Pro 2.1.1 以降</b>（スクリプト機能を使います）と、CeVIO AI または VoiSona。ダウンロードした zip は解凍してから進めてください。変換だけならこのページでインストールなしで使えます。</p>
+<div class="cols">
+ <div class="box"><h3 class="s">Windows</h3><ol><li><code>install_windows.bat</code> をダブルクリック</li><li>SynthV の［スクリプト］→［スクリプトを再スキャン］</li></ol></div>
+ <div class="box"><h3 class="s">Mac</h3><ol><li><code>install_mac.command</code> を右クリック →［開く］（初回の警告は［開く］）</li><li>SynthV の［スクリプト］→［スクリプトを再スキャン］</li></ol></div>
+</div>
+<p>手動で入れる場合は、SynthV の［スクリプト］→［スクリプトフォルダを開く］に <code>scripts/BakeAIPitch.js</code> をコピーします。</p>
 </section>
 
-<h2 id="install">インストール</h2>
-<p>ダウンロードした zip を解凍してから進めてください。このページの変換ツールはインストールなしでも使えます。</p>
-<p>必要なもの：<b>Synthesizer V Studio 2 Pro 2.1.1 以降</b>（スクリプト機能を使います）と、CeVIO AI または VoiSona。</p>
-<h3>Windows</h3>
-<ol><li>フォルダ内の <code>install_windows.bat</code> をダブルクリック</li>
-<li>SynthV を起動中なら、メニューの［スクリプト］→［スクリプトを再スキャン］</li></ol>
-<h3>Mac</h3>
-<ol><li><code>install_mac.command</code> を右クリック →［開く］（初回は警告が出るので［開く］を選択）</li>
-<li>SynthV で［スクリプト］→［スクリプトを再スキャン］</li></ol>
-<h3>手動で入れる場合</h3>
-<p>SynthV の［スクリプト］→［スクリプトフォルダを開く］で開いたフォルダに、<code>scripts/BakeAIPitch.js</code> をコピーします。</p>
-
-<h2 id="howto">使い方</h2>
-<ol>
+<section class="doc" id="howto" style="--c:var(--vio)"><h2>使い方</h2>
+<div class="box"><ol>
 <li><b>プロジェクトのコピーを作る。</b>元の .svp は残しておいてください。</li>
 <li>コピーを SynthV で開き、<b>全トラックのピッチ線が表示されるまで待つ</b>（計算が終わっていないと焼き込めません）。</li>
 <li>［スクリプト］→［Export］→<b>「AIピッチを焼き込む（CeVIO/VoiSona変換用）」</b>を実行。</li>
 <li>完了メッセージが出たら<b>［名前を付けて保存］で別名保存</b>（例：<code>曲名_baked.svp</code>）。</li>
-<li>このページの「変換する」にその .svp をドロップし、<b>.ccs（CeVIO AI）</b>か<b>.tssln（VoiSona）</b>を保存。</li>
-<li>CeVIO AI / VoiSona で開き、各トラックのボイス（キャスト）を設定。</li>
-</ol>
-<p class="note danger">焼き込んだ .svp は SynthV で再生すると音程が二重にかかって崩れます。変換専用のファイルとして扱ってください。</p>
+<li>このページ上部にその .svp をドロップし、<b>.ccs（CeVIO AI）</b>か<b>.tssln（VoiSona）</b>を保存。</li>
+<li>CeVIO AI ／ VoiSona で開き、各トラックのボイス（キャスト）を設定。</li>
+</ol></div>
+<p class="callout">焼き込んだ .svp は SynthV で再生すると音程が二重にかかって崩れます。変換専用のファイルとして扱ってください。</p>
+</section>
 
-<h2 id="after">変換後の扱い</h2>
-<ul>
-<li><b>音程</b>：SynthV の音程が「手描きのピッチ線」として入っています。ノートや歌詞をいじっても自動では作り直されません。変えたい部分は<b>自分でピッチ線を消す</b>と、そこだけソフトの AI が付け直します。</li>
-<li><b>タイミング・声色・音量・息っぽさ</b>：変換では渡していないので、CeVIO / VoiSona の AI が自動で作ります。普通に調整できます。</li>
-<li><b>位置</b>：.ccs は CeVIO の書式に合わせて先頭に1小節足しています（全体が1小節後ろになります）。.tssln は SynthV と同じ位置です。</li>
-</ul>
+<section class="doc" id="after" style="--c:var(--teal)"><h2>変換後の扱い</h2>
+<div class="cols">
+ <div class="box"><h3 class="s">音程</h3><p>SynthV の音程が「手描きのピッチ線」として入ります。ノートや歌詞をいじっても自動では作り直されません。変えたい部分は<b>自分でピッチ線を消す</b>と、そこだけソフトの AI が付け直します。</p></div>
+ <div class="box"><h3 class="s">それ以外</h3><p>タイミング・声色・音量・息っぽさは変換では渡していないので、CeVIO ／ VoiSona の AI が自動で作ります。普通に調整できます。</p></div>
+</div>
+<p>位置：.ccs は CeVIO の書式に合わせて先頭に1小節足しています（全体が1小節後ろになります）。.tssln は SynthV と同じ位置です。</p>
+</section>
 
-<h2 id="limits">できないこと</h2>
-<ul>
-<li>ラウドネス・テンション・ブレシネス・ボーカルモードなど、ピッチ以外の SynthV パラメータは移せません（対応するパラメータがないため）。</li>
-<li>「br」（ブレス）や「ry」「aha」「eha」「oha」「uha」など SynthV 独自の記号ノートは、CeVIO / VoiSona では機能しないため除外します。</li>
+<section class="doc" id="limits" style="--c:var(--pink)"><h2>変換のルール</h2>
+<div class="box"><ul>
+<li>移せるのはノート・歌詞・ピッチ（音程）です。ラウドネス・テンション・ブレシネス・ボーカルモードなどは対応するパラメータがないため移せません。</li>
+<li>「br」や「ry」「aha」「eha」「oha」「uha」など SynthV 独自の記号ノートは、CeVIO ／ VoiSona では機能しないため除外します。</li>
 <li>音素で語尾に子音を足したノート（例：「で」に d e s）は、VoiSona では「です’」（全角アポストロフィで母音を落とす書き方）に、CeVIO では「です」に変換します。「.d a cl」のような音素直接入力はかなに直します。</li>
+<li>ノートの外側（フレーズ終わりの後ろ・ブレス区間）の SynthV ピッチは書き出さず、語尾は最後の音程を少しだけ保持します。</li>
 <li>テンポ変更のある曲は理論上対応していますが、テンポ一定の曲でしか確認していません。</li>
-</ul>
+</ul></div>
+</section>
 
-<h2 id="trouble">困ったとき</h2>
-<ul>
-<li><b>「ピッチがまだ計算されていません」と出る</b>：各トラックを開いてピッチ線が表示されるまで待ち、もう一度実行。</li>
-<li><b>「ピッチが焼き込まれていません」と出る</b>：スクリプト実行後に保存した .svp を入れているか確認。</li>
-<li><b>CeVIO AI で「異なるバージョンで作成されました」と出る</b>：問題ありません。［OK］で進み、一度上書き保存すれば次から出ません。</li>
-<li><b>スクリプトがメニューに出ない</b>：SynthV のバージョン（2.1.1 以降）と、スクリプトフォルダの場所を確認して再スキャン。</li>
-</ul>
+<section class="doc" id="trouble" style="--c:var(--vio)"><h2>困ったとき</h2>
+<details><summary>「ピッチがまだ計算されていません」と出る</summary><p>各トラックを開いてピッチ線が表示されるまで待ち、もう一度実行してください。</p></details>
+<details><summary>「ピッチが焼き込まれていません」と出る</summary><p>スクリプト実行後に別名保存した .svp を入れているか確認してください。</p></details>
+<details><summary>CeVIO AI で「異なるバージョンで作成されました」と出る</summary><p>問題ありません。［OK］で進み、一度上書き保存すれば次から出ません。</p></details>
+<details><summary>一部だけ声がつぶれる・不自然になる</summary><p>ボイスが苦手な低音域で大きく音程が動く箇所や、「ん」の上で大きくすくい上げる箇所で起きやすいです。その部分のピッチ線を消して、ソフトの AI に任せると改善することがあります。</p></details>
+<details><summary>スクリプトがメニューに出ない</summary><p>SynthV のバージョン（2.1.1 以降）と、スクリプトフォルダの場所を確認して再スキャンしてください。</p></details>
+</section>
 
-<h2 id="license">ライセンス</h2>
-<p>このキットのスクリプト・変換ツールは MIT ライセンスです（<code>LICENSE.txt</code>）。CeVIO / VoiSona の書き出し形式は UtaFormatix3（sdercolin, Apache License 2.0）の実装に準拠し、VoiSona のひな形ファイルを同プロジェクトから利用しています（<code>THIRD_PARTY_NOTICES.txt</code>）。各ソフトウェア名は各社の商標です。本キットは非公式で、各社とは関係ありません。</p>
-<footer>svp2cevio kit v1.1</footer>
+<section class="doc" id="license" style="--c:var(--teal)"><h2>ライセンス</h2>
+<p>このキットのスクリプト・変換ツールは MIT ライセンスです（<code>LICENSE.txt</code>）。CeVIO ／ VoiSona の書き出し形式は <a href="https://github.com/sdercolin/utaformatix3">UtaFormatix3</a>（sdercolin, Apache License 2.0）の実装に準拠し、VoiSona のひな形ファイルを同プロジェクトから利用しています（<code>THIRD_PARTY_NOTICES.txt</code>）。各ソフトウェア名は各社の商標です。本キットは非公式で、各社とは関係ありません。</p>
+<p><a href="https://github.com/chichiRetro/svp2cevio">GitHub リポジトリ</a></p>
+</section>
+<footer>svp2cevio kit v1.1 ・ © chichiRetro</footer>
 </main>
 <script>// svp2ccs core: Synthesizer V (.svp, AIピッチ焼き込み済み) → CeVIO AI (.ccs)
 // CCS の書式は UtaFormatix3 (sdercolin/utaformatix3, Apache-2.0) の出力形式に合わせています。
@@ -549,6 +622,8 @@ function makeZip(files){const enc=new TextEncoder(),parts=[],cen=[];let off=0;
   cen.push(new Uint8Array(c.buffer),nm);off+=30+nm.length+data.length}
  const cs=cen.reduce((a,b)=>a+b.length,0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
  const all=[...parts,...cen,new Uint8Array(e.buffer)],out=new Uint8Array(all.reduce((a,b)=>a+b.length,0));let o=0;for(const a of all){out.set(a,o);o+=a.length}return out}
+// 飾りのピッチ線
+{let d="M0,140";for(let x=0;x<=1000;x+=10){const t=x/1000;const y=120+38*Math.sin(t*9)+16*Math.sin(t*23+1)-30*Math.sin(t*Math.PI);d+=" L"+x+","+y.toFixed(1)}$("wv").setAttribute("d",d)}
 drop.onclick=()=>file.click();
 drop.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();file.click()}};
 drop.ondragover=e=>{e.preventDefault();drop.classList.add("on")};
@@ -557,6 +632,16 @@ drop.ondrop=e=>{e.preventDefault();drop.classList.remove("on");if(e.dataTransfer
 file.onchange=()=>file.files[0]&&load(file.files[0]);
 ["pitch","merge","snap"].forEach(id=>$(id).onchange=()=>last&&run());
 function load(f){f.text().then(t=>{last={name:f.name,text:t};run()})}
+function sparkline(tr,axis){
+ const W=600,H=84,ns=tr.notes;if(!ns.length)return"";
+ const t0=axis.blickToSec(ns[0].start),t1=axis.blickToSec(ns[ns.length-1].end);
+ let lo=Infinity,hi=-Infinity;ns.forEach(n=>{lo=Math.min(lo,n.key);hi=Math.max(hi,n.key)});tr.points.forEach(p=>{lo=Math.min(lo,p.key);hi=Math.max(hi,p.key)});
+ lo-=1;hi+=1;const X=s=>((s-t0)/Math.max(t1-t0,1e-6)*W).toFixed(1),Y=k=>(H-(k-lo)/(hi-lo)*H).toFixed(1);
+ const rects=ns.map(n=>{const a=axis.blickToSec(n.start),b=axis.blickToSec(n.end);return '<rect x="'+X(a)+'" y="'+(Y(n.key)-2)+'" width="'+Math.max(1,X(b)-X(a))+'" height="4" rx="2" fill="currentColor" opacity=".18"/>'}).join("");
+ const step=Math.max(1,Math.floor(tr.points.length/1200));let path="",prev=null;
+ for(let i=0;i<tr.points.length;i+=step){const p=tr.points[i];path+=(prev!==null&&p.sec-prev<0.05?" L":" M")+X(p.sec)+","+Y(p.key);prev=p.sec}
+ return '<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" aria-hidden="true">'+rects+(path?'<path d="'+path+'" fill="none" stroke="url(#g)" stroke-width="1.6" vector-effect="non-scaling-stroke"/>':"")+"</svg>";
+}
 function run(){
  try{
   const o={tidy:$("merge").checked,snapKeys:$("snap").checked},po={pitch:$("pitch").checked};
@@ -564,15 +649,16 @@ function run(){
   const p2=svp2ccs.parseSvp(last.text,o),ts=svp2ccs.buildTssln(p2,po);
   const baked=p1.tracks.some(x=>x.stats.pitchPoints>0);
   const base=last.name.replace(/\.svp$/i,"");
-  const rows=p1.tracks.map(x=>"<tr><td>"+esc(x.name)+"</td><td>"+x.stats.notes+"</td><td>"+x.stats.droppedBreath+"</td><td>"+(x.stats.mergedOrnaments||0)+"</td><td>"+(x.stats.snappedKeys||0)+"</td><td>"+(x.stats.logF0Frames||0)+"</td></tr>").join("");
+  const cards=p1.tracks.filter(x=>x.notes.length).map(x=>{const st=x.stats;
+   return '<div class="trk"><h3>'+esc(x.name)+'</h3><div class="meta">ノート '+st.notes+' ・ 除外 '+st.droppedBreath+' ・ 結合 '+(st.mergedOrnaments||0)+(st.codas?' ・ 語尾子音 '+st.codas:'')+(st.snappedKeys?' ・ 音高修正 '+st.snappedKeys:'')+' ・ ピッチ '+(st.logF0Frames||0)+'</div>'+sparkline(x,p1.axis)+'</div>'}).join("");
   const u1=URL.createObjectURL(new Blob([ccs],{type:"application/octet-stream"})),u2=URL.createObjectURL(new Blob([ts],{type:"application/octet-stream"}));
-  out.innerHTML=(baked?'<p class="ok">焼き込みピッチを検出しました：'+esc(last.name)+'</p>':'<p class="warn">ピッチが焼き込まれていません。ノートと歌詞だけになります（先にスクリプトを実行して別名保存した .svp を入れてください）。</p>')+
-   '<div class="scroll"><table><tr><th>トラック</th><th>ノート</th><th>除外（br等）</th><th>結合</th><th>音高修正</th><th>ピッチ点</th></tr>'+rows+"</table></div>"+
-   (dl?'<div class="btns"><button class="btn" id="savezip" type="button">.ccs と .tssln をまとめて保存（zip）</button></div><p id="savemsg" class="lead"></p>'
-      :'<div class="btns"><a class="btn" download="'+esc(base)+'.ccs" href="'+u1+'">CeVIO AI 用（.ccs）を保存</a><a class="btn" download="'+esc(base)+'.tssln" href="'+u2+'">VoiSona 用（.tssln）を保存</a></div>');
+  out.innerHTML=(baked?'<p class="status ok"><span class="dot"></span>焼き込みピッチを検出しました：'+esc(last.name)+'</p>':'<p class="status warn"><span class="dot"></span>ピッチが焼き込まれていません。ノートと歌詞だけになります（先にスクリプトを実行して別名保存した .svp を入れてください）。</p>')+
+   '<div class="tracks">'+cards+'</div>'+
+   (dl?'<div class="saves"><button class="btn" id="savezip" type="button">.ccs と .tssln をまとめて保存（zip）</button></div><p id="savemsg" class="savemsg"></p>'
+      :'<div class="saves"><a class="btn teal" download="'+esc(base)+'.ccs" href="'+u1+'">CeVIO AI 用（.ccs）を保存</a><a class="btn" download="'+esc(base)+'.tssln" href="'+u2+'">VoiSona 用（.tssln）を保存</a></div>');
   if(dl){$("savezip").onclick=()=>{const msg=$("savemsg");msg.textContent="";
     const z=makeZip([[base+".ccs",new TextEncoder().encode(ccs)],[base+".tssln",ts]]);
-    dl.save({filename:base+"_cevio_voisona.zip",data:new Blob([z])}).then(()=>{msg.textContent="保存しました。zip を解凍すると .ccs と .tssln が入っています。"}).catch(e=>{msg.textContent=e&&e.code==="declined"?"保存をキャンセルしました。":"このビューでは保存できませんでした（"+esc((e&&e.code)||"error")+"）。ブラウザで開き直してください。"});};}
- }catch(err){out.innerHTML='<p class="warn">読み込めませんでした: '+esc(err.message)+"</p>";}
+    dl.save({filename:base+"_cevio_voisona.zip",data:new Blob([z])}).then(()=>{msg.textContent="保存しました。zip を解凍すると .ccs と .tssln が入っています。"}).catch(e=>{msg.textContent=e&&e.code==="declined"?"保存をキャンセルしました。":"このビューでは保存できませんでした（"+((e&&e.code)||"error")+"）。ブラウザで開き直してください。"});};}
+ }catch(err){out.innerHTML='<p class="status warn"><span class="dot"></span>読み込めませんでした: '+esc(err.message)+"</p>";}
 }
 }</script></body></html>
