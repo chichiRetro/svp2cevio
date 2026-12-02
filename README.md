@@ -4,7 +4,7 @@ SynthV（Synthesizer V Studio 2 Pro）の AI が歌っている**実際のピッ
 CeVIO AI（.ccs）と VoiSona（.tssln）にピッチ線として引き継ぐための非公式ツールです。
 
 - **変換ページ（インストール不要）**：https://chichiretro.github.io/svp2cevio/
-- **キット一式**：[download/svp2cevio_kit_v1.0.zip](download/svp2cevio_kit_v1.0.zip)
+- **キット一式**：[download/svp2cevio_kit_v1.1.zip](download/svp2cevio_kit_v1.1.zip)
 
 ## しくみ
 1. SynthV 用スクリプト `scripts/BakeAIPitch.js` が、AI の計算ピッチ（`SV.getComputedPitchForGroup`、SynthV 2.1.1 以降）を

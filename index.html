@@ -34,7 +34,7 @@ footer{margin-top:40px;font-size:13px;color:var(--mut)}
 </style></head><body><main>
 <h1>Synthesizer V → CeVIO AI / VoiSona 変換キット</h1>
 <p class="lead">SynthV の AI が歌っている「実際のピッチ」をそのまま CeVIO AI（.ccs）と VoiSona（.tssln）に持っていくための道具です。ファイルはこのパソコンの中だけで処理され、どこにも送信されません。</p>
-<p class="btns"><a class="btn" href="https://chichiretro.github.io/svp2cevio/download/svp2cevio_kit_v1.0.zip">キット一式をダウンロード（zip）</a></p>
+<p class="btns"><a class="btn" href="https://chichiretro.github.io/svp2cevio/download/svp2cevio_kit_v1.1.zip">キット一式をダウンロード（zip）</a></p>
 <nav class="scroll"><a href="#convert">変換する</a><a href="#install">インストール</a><a href="#howto">使い方</a><a href="#after">変換後の扱い</a><a href="#limits">できないこと</a><a href="#trouble">困ったとき</a><a href="#license">ライセンス</a></nav>
 
 <section id="convert" class="card">
@@ -79,7 +79,8 @@ footer{margin-top:40px;font-size:13px;color:var(--mut)}
 <h2 id="limits">できないこと</h2>
 <ul>
 <li>ラウドネス・テンション・ブレシネス・ボーカルモードなど、ピッチ以外の SynthV パラメータは移せません（対応するパラメータがないため）。</li>
-<li>「br」（ブレス）ノートは CeVIO / VoiSona にないため除外します。</li>
+<li>「br」（ブレス）や「ry」「aha」「eha」「oha」「uha」など SynthV 独自の記号ノートは、CeVIO / VoiSona では機能しないため除外します。</li>
+<li>音素で語尾に子音を足したノート（例：「で」に d e s）は、VoiSona では「です’」（全角アポストロフィで母音を落とす書き方）に、CeVIO では「です」に変換します。「.d a cl」のような音素直接入力はかなに直します。</li>
 <li>テンポ変更のある曲は理論上対応していますが、テンポ一定の曲でしか確認していません。</li>
 </ul>
 
@@ -93,7 +94,7 @@ footer{margin-top:40px;font-size:13px;color:var(--mut)}
 
 <h2 id="license">ライセンス</h2>
 <p>このキットのスクリプト・変換ツールは MIT ライセンスです（<code>LICENSE.txt</code>）。CeVIO / VoiSona の書き出し形式は UtaFormatix3（sdercolin, Apache License 2.0）の実装に準拠し、VoiSona のひな形ファイルを同プロジェクトから利用しています（<code>THIRD_PARTY_NOTICES.txt</code>）。各ソフトウェア名は各社の商標です。本キットは非公式で、各社とは関係ありません。</p>
-<footer>svp2cevio kit v1.0</footer>
+<footer>svp2cevio kit v1.1</footer>
 </main>
 <script>// svp2ccs core: Synthesizer V (.svp, AIピッチ焼き込み済み) → CeVIO AI (.ccs)
 // CCS の書式は UtaFormatix3 (sdercolin/utaformatix3, Apache-2.0) の出力形式に合わせています。
@@ -137,15 +138,67 @@ footer{margin-top:40px;font-size:13px;color:var(--mut)}
   }
 
   // ---- 歌詞の整形 ----
+  // SV 独自の記号ノート（CeVIO / VoiSona では機能しない）は除外する
+  var DROP_LYRICS = { br: 1, ry: 1, aha: 1, iha: 1, uha: 1, eha: 1, oha: 1 };
   function cleanLyric(lyr) {
     var s = String(lyr || "").trim();
-    s = s.replace(/^'+/, "");                  // SV の「'」(区切り)を除去
-    if (s === "br" || s === "") return null;   // ブレスノートは CeVIO に無いので除外
+    s = s.replace(/^['\u2019\u2018]+/, "");   // SV の「'」(区切り)・全角アポストロフィを除去
+    if (s === "" || DROP_LYRICS[s.toLowerCase()]) return null;
+    if (s.charAt(0) === ".") return phonemesToKana(s.slice(1)); // 「.d a cl」= 音素直接入力
     if (s === "-" || s === "+") return "ー";   // 伸ばし
     s = s.replace(/-+$/, "");
     if (s === "") return "ー";
     if (s === "la") return "ら";
     return s;
+  }
+
+  // 音素列（SV 表記）→ かな。末尾の子音は coda として別に返す
+  var VK = { a: 0, i: 1, u: 2, e: 3, o: 4 };
+  var KANA = {
+    "": "あいうえお", k: "かきくけこ", g: "がぎぐげご", s: "さすぃすせそ", z: "ざずぃずぜぞ", sh: "しゃしししぇしょ",
+    j: "じゃじじゅじぇじょ", t: "たてぃとぅてと", d: "だでぃどぅでど", ts: "つぁつぃつつぇつぉ", ch: "ちゃちちゅちぇちょ",
+    n: "なにぬねの", h: "はひふへほ", f: "ふぁふぃふふぇふぉ", b: "ばびぶべぼ", p: "ぱぴぷぺぽ", m: "まみむめも",
+    y: "やいゆいぇよ", r: "らりるれろ", w: "わうぃううぇを", v: "ゔぁゔぃゔゔぇゔぉ",
+    ky: "きゃききゅきぇきょ", gy: "ぎゃぎぎゅぎぇぎょ", ny: "にゃににゅにぇにょ", hy: "ひゃひひゅひぇひょ",
+    by: "びゃびびゅびぇびょ", py: "ぴゃぴぴゅぴぇぴょ", my: "みゃみみゅみぇみょ", ry: "りゃりりゅりぇりょ",
+    ty: "てゃてぃてゅてぇてょ", dy: "でゃでぃでゅでぇでょ"
+  };
+  // 各行を5つのかなに分割（小書き文字は前の文字と結合）
+  var KROW = {};
+  Object.keys(KANA).forEach(function (c) {
+    var out = [], str = KANA[c];
+    for (var i = 0; i < str.length; i++) {
+      var ch = str[i];
+      if (/[ぁぃぅぇぉゃゅょ]/.test(ch) && out.length) out[out.length - 1] += ch; else out.push(ch);
+    }
+    KROW[c] = out;
+  });
+  function phonemesToKana(seq) {
+    var ph = String(seq).trim().split(/[\s,]+/).filter(Boolean), out = "", c = "";
+    for (var i = 0; i < ph.length; i++) {
+      var x = ph[i];
+      if (x === "cl") { out += "っ"; c = ""; continue; }
+      if (x === "N") { out += "ん"; c = ""; continue; }
+      if (x in VK) { var row = KROW[c] || KROW[""]; out += row[VK[x]]; c = ""; continue; }
+      if (c) out += (CODA_KANA[c] || "");   // 母音なしで続いた子音
+      c = x;
+    }
+    if (c === "n") out += "ん";              // 末尾の n は「ん」。その他の末尾子音は coda として別扱い
+    return out || null;
+  }
+
+
+  // SV の音素指定で語尾に子音を足しているノート（例: 「で」= d e s）を検出し、
+  // その子音を表すかな（す・し・く…）を返す。VoiSona では「です’」のように
+  // 全角アポストロフィで母音を落として再現する。
+  var CODA_KANA = { s: "す", sh: "し", k: "く", t: "つ", ts: "つ", ch: "ち", p: "ぷ", f: "ふ", h: "ふ" };
+  var VOWELS = { a: 1, i: 1, u: 1, e: 1, o: 1, N: 1, cl: 1 };
+  function codaOf(phonemes) {
+    var ph = String(phonemes || "").trim().split(/[\s,]+/).filter(Boolean);
+    if (ph.length < 2) return null;
+    var last = ph[ph.length - 1], prev = ph[ph.length - 2];
+    if (VOWELS[last] || !VOWELS[prev]) return null;
+    return CODA_KANA[last] || null;
   }
 
 
@@ -197,9 +250,9 @@ footer{margin-top:40px;font-size:13px;color:var(--mut)}
     for (var i = 0; i < tr.notes.length; i++) {
       var n = tr.notes[i], nx = tr.notes[i + 1];
       if (merge && nx && nx.lyric === "ー" && nx.start === n.end && sec(n.end) - sec(n.start) < ORNAMENT_SEC) {
-        out.push({ start: n.start, end: nx.end, key: nx.key, lyric: n.lyric }); i++; merged++; continue;
+        out.push({ start: n.start, end: nx.end, key: nx.key, lyric: n.lyric, coda: n.coda || nx.coda }); i++; merged++; continue;
       }
-      out.push({ start: n.start, end: n.end, key: n.key, lyric: n.lyric });
+      out.push({ start: n.start, end: n.end, key: n.key, lyric: n.lyric, coda: n.coda });
     }
     if (snap) out.forEach(function (n) {
       var k = sungKey(sec(n.start), sec(n.end));
@@ -221,7 +274,7 @@ footer{margin-top:40px;font-size:13px;color:var(--mut)}
       var refs = [{ ref: t.mainRef, group: t.mainGroup }];
       (t.groups || []).forEach(function (r) { refs.push({ ref: r, group: lib[r.groupID] }); });
 
-      var notes = [], points = [], dropped = 0, bakedPoints = 0;
+      var notes = [], points = [], dropped = 0, bakedPoints = 0, codas = 0;
       refs.forEach(function (rg) {
         var g = rg.group, r = rg.ref || {};
         if (!g || !g.notes || g.notes.length === 0) return;
@@ -231,7 +284,10 @@ footer{margin-top:40px;font-size:13px;color:var(--mut)}
         gn.forEach(function (n) {
           var ly = cleanLyric(n.lyrics);
           if (ly === null) { dropped++; return; }
-          notes.push({ start: n.onset + off, end: n.onset + n.duration + off, key: n.pitch + pOff, lyric: ly });
+          var rawLy = String(n.lyrics || "").trim().replace(/^['\u2019\u2018]+/, "");
+          var coda = ly !== "ー" ? codaOf(rawLy.charAt(0) === "." ? rawLy.slice(1) : n.phonemes) : null;
+          if (coda) codas++;
+          notes.push({ start: n.onset + off, end: n.onset + n.duration + off, key: n.pitch + pOff, lyric: ly, coda: coda });
         });
 
         // スクリプトと同じルール: b 以前に始まった最後のノート（無ければ先頭）
@@ -259,7 +315,7 @@ footer{margin-top:40px;font-size:13px;color:var(--mut)}
       points.sort(function (a, b) { return a.sec - b.sec; });
       points = clipToNotes(points, fixed, axis);
       tracks.push({ name: t.name || ("Track " + (tracks.length + 1)), notes: fixed, points: points,
-                    stats: { notes: fixed.length, droppedBreath: dropped, trimmedOverlaps: trimmed, pitchPoints: bakedPoints } });
+                    stats: { notes: fixed.length, codas: codas, droppedBreath: dropped, trimmedOverlaps: trimmed, pitchPoints: bakedPoints } });
     });
     tracks.forEach(function (tr) { tidyScore(tr, axis, !!(opts && opts.snapKeys), !(opts && opts.tidy === false)); });
     return { axis: axis, meter: meter, tracks: tracks };
@@ -317,7 +373,7 @@ footer{margin-top:40px;font-size:13px;color:var(--mut)}
         var s = clk(n.start) + prefixClock, e = clk(n.end) + prefixClock;
         if (e <= s) e = s + 1;
         return '<Note Clock="' + s + '" PitchStep="' + (((n.key % 12) + 12) % 12) + '" PitchOctave="' +
-          (Math.floor(n.key / 12) - 1) + '" Duration="' + (e - s) + '" Lyric="' + xmlEsc(n.lyric) + '"/>';
+          (Math.floor(n.key / 12) - 1) + '" Duration="' + (e - s) + '" Lyric="' + xmlEsc(n.lyric + (n.coda || "")) + '"/>';
       }).join("\n");
 
       var paramXml = "";
@@ -445,7 +501,7 @@ footer{margin-top:40px;font-size:13px;color:var(--mut)}
         var s = clk(n.start), e = clk(n.end); if (e <= s) e = s + 1;
         score.children.push(el("Note", [
           ["PitchStep", vInt(((n.key % 12) + 12) % 12)], ["PitchOctave", vInt(Math.floor(n.key / 12) - 1)],
-          ["Lyric", vStr(n.lyric)], ["Phoneme", vStr("")], ["Clock", vInt(s)], ["Syllabic", vInt(0)], ["Duration", vInt(e - s)]]));
+          ["Lyric", vStr(n.coda ? n.lyric + n.coda + "\u2019" : n.lyric)], ["Phoneme", vStr("")], ["Clock", vInt(s)], ["Syllabic", vInt(0)], ["Duration", vInt(e - s)]]));
       });
 
       if (opts.pitch !== false && tr.points.length > 0) {
@@ -511,7 +567,7 @@ function run(){
   const rows=p1.tracks.map(x=>"<tr><td>"+esc(x.name)+"</td><td>"+x.stats.notes+"</td><td>"+x.stats.droppedBreath+"</td><td>"+(x.stats.mergedOrnaments||0)+"</td><td>"+(x.stats.snappedKeys||0)+"</td><td>"+(x.stats.logF0Frames||0)+"</td></tr>").join("");
   const u1=URL.createObjectURL(new Blob([ccs],{type:"application/octet-stream"})),u2=URL.createObjectURL(new Blob([ts],{type:"application/octet-stream"}));
   out.innerHTML=(baked?'<p class="ok">焼き込みピッチを検出しました：'+esc(last.name)+'</p>':'<p class="warn">ピッチが焼き込まれていません。ノートと歌詞だけになります（先にスクリプトを実行して別名保存した .svp を入れてください）。</p>')+
-   '<div class="scroll"><table><tr><th>トラック</th><th>ノート</th><th>除外ブレス</th><th>結合</th><th>音高修正</th><th>ピッチ点</th></tr>'+rows+"</table></div>"+
+   '<div class="scroll"><table><tr><th>トラック</th><th>ノート</th><th>除外（br等）</th><th>結合</th><th>音高修正</th><th>ピッチ点</th></tr>'+rows+"</table></div>"+
    (dl?'<div class="btns"><button class="btn" id="savezip" type="button">.ccs と .tssln をまとめて保存（zip）</button></div><p id="savemsg" class="lead"></p>'
       :'<div class="btns"><a class="btn" download="'+esc(base)+'.ccs" href="'+u1+'">CeVIO AI 用（.ccs）を保存</a><a class="btn" download="'+esc(base)+'.tssln" href="'+u2+'">VoiSona 用（.tssln）を保存</a></div>');
   if(dl){$("savezip").onclick=()=>{const msg=$("savemsg");msg.textContent="";
