@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SVP→CeVIO/VoiSona 変換キット</title>
+<style>
+/* VOICE: 落ち着いた道具の説明書 / IDEA: 楽譜の見開き / TYPE: system sans */
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf7,#141414);--card:light-dark(#fff,#1d1d1d);--ink:light-dark(#1a1a1a,#ececec);--mut:light-dark(#5f5f5f,#a8a8a8);--line:light-dark(#e3e0d8,#333);--ac:#0d7680;--warn:#b3261e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 system-ui,"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif}
+main{max-width:860px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.2;margin:0 0 6px}
+h2{font-size:22px;margin:40px 0 10px;padding-top:6px;border-top:2px solid var(--ink)}
+h3{font-size:17px;margin:20px 0 6px}
+.lead{color:var(--mut);margin:0 0 18px}
+nav{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 22px;font-size:14px}
+nav a{color:var(--ac)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+#drop{border:2px dashed var(--ac);border-radius:12px;padding:34px 14px;text-align:center;cursor:pointer;font-weight:600}
+#drop.on{background:color-mix(in srgb,var(--ac) 12%,transparent)}
+label.opt{display:flex;gap:8px;align-items:center;margin:10px 0;font-size:15px}
+input[type=checkbox]{width:20px;height:20px}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:10px 18px;border-radius:8px;background:var(--ac);color:#fff;text-decoration:none;font-weight:600}
+.btn:focus-visible,#drop:focus-visible{outline:3px solid color-mix(in srgb,var(--ac) 50%,transparent);outline-offset:2px}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:14px}
+td,th{border-bottom:1px solid var(--line);padding:6px;text-align:right}td:first-child,th:first-child{text-align:left}
+.scroll{overflow-x:auto}
+.ok{color:var(--ac);font-weight:600}.warn{color:var(--warn);font-weight:600}
+ol li,ul li{margin:4px 0}
+code{background:color-mix(in srgb,var(--ink) 8%,transparent);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere;font-size:14px}
+.note{border-left:4px solid var(--ac);padding:4px 12px;margin:12px 0;color:var(--mut)}
+.danger{border-left-color:var(--warn)}
+footer{margin-top:40px;font-size:13px;color:var(--mut)}
+</style></head><body><main>
+<h1>Synthesizer V → CeVIO AI / VoiSona 変換キット</h1>
+<p class="lead">SynthV の AI が歌っている「実際のピッチ」をそのまま CeVIO AI（.ccs）と VoiSona（.tssln）に持っていくための道具です。ファイルはこのパソコンの中だけで処理され、どこにも送信されません。</p>
+<p id="dl" class="btns" hidden><a class="btn" href="download/svp2cevio_kit_v1.0.zip" download>キット一式をダウンロード（zip）</a></p>
+<nav class="scroll"><a href="#convert">変換する</a><a href="#install">インストール</a><a href="#howto">使い方</a><a href="#after">変換後の扱い</a><a href="#limits">できないこと</a><a href="#trouble">困ったとき</a><a href="#license">ライセンス</a></nav>
+
+<section id="convert" class="card">
+<h2 style="border:0;margin-top:0;padding:0">変換する</h2>
+<div id="drop" tabindex="0" role="button">焼き込み済みの .svp をここにドロップ／クリックして選択<input type="file" id="file" accept=".svp" hidden></div>
+<label class="opt"><input type="checkbox" id="pitch" checked> ピッチ線を書き出す</label>
+<label class="opt"><input type="checkbox" id="merge" checked> 一瞬だけの装飾ノートを次の「ー」とまとめる（切れ目が減ってなめらかに）</label>
+<label class="opt"><input type="checkbox" id="snap"> 楽譜の音高を実際に歌っている音程に直す（通常はオフ推奨）</label>
+<div id="out" aria-live="polite"></div>
+</section>
+
+<h2 id="install">インストール</h2>
+<p>ダウンロードした zip を解凍してから進めてください。このページの変換ツールはインストールなしでも使えます。</p>
+<p>必要なもの：<b>Synthesizer V Studio 2 Pro 2.1.1 以降</b>（スクリプト機能を使います）と、CeVIO AI または VoiSona。</p>
+<h3>Windows</h3>
+<ol><li>フォルダ内の <code>install_windows.bat</code> をダブルクリック</li>
+<li>SynthV を起動中なら、メニューの［スクリプト］→［スクリプトを再スキャン］</li></ol>
+<h3>Mac</h3>
+<ol><li><code>install_mac.command</code> を右クリック →［開く］（初回は警告が出るので［開く］を選択）</li>
+<li>SynthV で［スクリプト］→［スクリプトを再スキャン］</li></ol>
+<h3>手動で入れる場合</h3>
+<p>SynthV の［スクリプト］→［スクリプトフォルダを開く］で開いたフォルダに、<code>scripts/BakeAIPitch.js</code> をコピーします。</p>
+
+<h2 id="howto">使い方</h2>
+<ol>
+<li><b>プロジェクトのコピーを作る。</b>元の .svp は残しておいてください。</li>
+<li>コピーを SynthV で開き、<b>全トラックのピッチ線が表示されるまで待つ</b>（計算が終わっていないと焼き込めません）。</li>
+<li>［スクリプト］→［Export］→<b>「AIピッチを焼き込む（CeVIO/VoiSona変換用）」</b>を実行。</li>
+<li>完了メッセージが出たら<b>［名前を付けて保存］で別名保存</b>（例：<code>曲名_baked.svp</code>）。</li>
+<li>このページの「変換する」にその .svp をドロップし、<b>.ccs（CeVIO AI）</b>か<b>.tssln（VoiSona）</b>を保存。</li>
+<li>CeVIO AI / VoiSona で開き、各トラックのボイス（キャスト）を設定。</li>
+</ol>
+<p class="note danger">焼き込んだ .svp は SynthV で再生すると音程が二重にかかって崩れます。変換専用のファイルとして扱ってください。</p>
+
+<h2 id="after">変換後の扱い</h2>
+<ul>
+<li><b>音程</b>：SynthV の音程が「手描きのピッチ線」として入っています。ノートや歌詞をいじっても自動では作り直されません。変えたい部分は<b>自分でピッチ線を消す</b>と、そこだけソフトの AI が付け直します。</li>
+<li><b>タイミング・声色・音量・息っぽさ</b>：変換では渡していないので、CeVIO / VoiSona の AI が自動で作ります。普通に調整できます。</li>
+<li><b>位置</b>：.ccs は CeVIO の書式に合わせて先頭に1小節足しています（全体が1小節後ろになります）。.tssln は SynthV と同じ位置です。</li>
+</ul>
+
+<h2 id="limits">できないこと</h2>
+<ul>
+<li>ラウドネス・テンション・ブレシネス・ボーカルモードなど、ピッチ以外の SynthV パラメータは移せません（対応するパラメータがないため）。</li>
+<li>「br」（ブレス）ノートは CeVIO / VoiSona にないため除外します。</li>
+<li>テンポ変更のある曲は理論上対応していますが、テンポ一定の曲でしか確認していません。</li>
+</ul>
+
+<h2 id="trouble">困ったとき</h2>
+<ul>
+<li><b>「ピッチがまだ計算されていません」と出る</b>：各トラックを開いてピッチ線が表示されるまで待ち、もう一度実行。</li>
+<li><b>「ピッチが焼き込まれていません」と出る</b>：スクリプト実行後に保存した .svp を入れているか確認。</li>
+<li><b>CeVIO AI で「異なるバージョンで作成されました」と出る</b>：問題ありません。［OK］で進み、一度上書き保存すれば次から出ません。</li>
+<li><b>スクリプトがメニューに出ない</b>：SynthV のバージョン（2.1.1 以降）と、スクリプトフォルダの場所を確認して再スキャン。</li>
+</ul>
+
+<h2 id="license">ライセンス</h2>
+<p>このキットのスクリプト・変換ツールは MIT ライセンスです（<code>LICENSE.txt</code>）。CeVIO / VoiSona の書き出し形式は UtaFormatix3（sdercolin, Apache License 2.0）の実装に準拠し、VoiSona のひな形ファイルを同プロジェクトから利用しています（<code>THIRD_PARTY_NOTICES.txt</code>）。各ソフトウェア名は各社の商標です。本キットは非公式で、各社とは関係ありません。</p>
+<footer>svp2cevio kit v1.0</footer>
+</main>
+<script>// svp2ccs core: Synthesizer V (.svp, AIピッチ焼き込み済み) → CeVIO AI (.ccs)
+// CCS の書式は UtaFormatix3 (sdercolin/utaformatix3, Apache-2.0) の出力形式に合わせています。
+(function (root) {
+  "use strict";
+
+  var QUARTER = 705600000;          // SV blick / 四分音符
+  var CCS_PER_QUARTER = 960;        // CeVIO Clock / 四分音符
+  var FRAME_SEC = 0.005;            // CeVIO LogF0 1フレーム = 5ms
+  var MAX_GAP_SEC = 0.03;           // これ以上点が空いたら無声区間とみなす
+  var MIN_LOGF0_TAIL = 500;
+
+  function uuid() {
+    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
+      var r = Math.random() * 16 | 0;
+      return (c === "x" ? r : (r & 3 | 8)).toString(16);
+    });
+  }
+
+  function xmlEsc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  // ---- 時間軸 ----
+  function makeTimeAxis(tempos) {
+    var ts = tempos.slice().sort(function (a, b) { return a.position - b.position; });
+    if (ts.length === 0 || ts[0].position > 0) ts.unshift({ position: 0, bpm: ts.length ? ts[0].bpm : 120 });
+    var segs = [], sec = 0;
+    for (var i = 0; i < ts.length; i++) {
+      if (i > 0) sec += (ts[i].position - ts[i - 1].position) / QUARTER * 60 / ts[i - 1].bpm;
+      segs.push({ pos: ts[i].position, sec: sec, bpm: ts[i].bpm });
+    }
+    return {
+      tempos: ts,
+      blickToSec: function (b) {
+        var s = segs[0];
+        for (var i = 1; i < segs.length && segs[i].pos <= b; i++) s = segs[i];
+        return s.sec + (b - s.pos) / QUARTER * 60 / s.bpm;
+      }
+    };
+  }
+
+  // ---- 歌詞の整形 ----
+  function cleanLyric(lyr) {
+    var s = String(lyr || "").trim();
+    s = s.replace(/^'+/, "");                  // SV の「'」(区切り)を除去
+    if (s === "br" || s === "") return null;   // ブレスノートは CeVIO に無いので除外
+    if (s === "-" || s === "+") return "ー";   // 伸ばし
+    s = s.replace(/-+$/, "");
+    if (s === "") return "ー";
+    if (s === "la") return "ら";
+    return s;
+  }
+
+
+  // ノートの外（フレーズ終わりの後ろ・ブレス区間）の SV ピッチは捨て、
+  // フレーズ末尾は最後の値を少しだけ保持する（語尾の跳ね上がり対策）
+  var HEAD_SEC = 0.05, TAIL_HOLD_SEC = 0.05, JOIN_SEC = 0.03;
+  function clipToNotes(points, notes, axis) {
+    if (!points.length || !notes.length) return points;
+    var spans = [];
+    notes.forEach(function (n) {
+      var a = axis.blickToSec(n.start), e = axis.blickToSec(n.end), last = spans[spans.length - 1];
+      if (last && a - last[1] <= JOIN_SEC) last[1] = Math.max(last[1], e); else spans.push([a, e]);
+    });
+    var out = [], j = 0;
+    var valueAt = function (t) {
+      var lo = 0, hi = points.length - 1, i = 0;
+      while (lo <= hi) { var m = (lo + hi) >> 1; if (points[m].sec <= t) { i = m; lo = m + 1; } else hi = m - 1; }
+      var p = points[i], q = points[i + 1];
+      if (!q || q.sec - p.sec > MAX_GAP_SEC || p.sec > t) return p.sec <= t && t - p.sec <= MAX_GAP_SEC ? p.key : null;
+      return p.key + (q.key - p.key) * (t - p.sec) / (q.sec - p.sec);
+    };
+    spans.forEach(function (sp) {
+      var a = sp[0] - HEAD_SEC, e = sp[1];
+      while (j < points.length && points[j].sec < a) j++;
+      var k = j;
+      while (k < points.length && points[k].sec <= e) { out.push(points[k]); k++; }
+      var v = valueAt(e);
+      if (v !== null) {
+        if (!out.length || out[out.length - 1].sec < e) out.push({ sec: e, key: v });
+        out.push({ sec: e + TAIL_HOLD_SEC, key: v });
+      }
+      j = k;
+    });
+    return out;
+  }
+
+
+  // 楽譜の整理: SV で音程を誘導するために上下させたノートを、実際に歌っている音程に直す
+  var ORNAMENT_SEC = 0.06;
+  function tidyScore(tr, axis, snap, merge) {
+    var pts = tr.points; if (!pts.length) return;
+    var sec = function (b) { return axis.blickToSec(b); };
+    var sungKey = function (a, e) {
+      var L = e - a, lo = a + L * 0.25, hi = e - L * 0.25, v = [];
+      for (var i = 0; i < pts.length; i++) { if (pts[i].sec > hi) break; if (pts[i].sec >= lo) v.push(pts[i].key); }
+      if (!v.length) return null; v.sort(function (x, y) { return x - y; }); return Math.round(v[v.length >> 1]);
+    };
+    var merged = 0, snapped = 0, out = [];
+    for (var i = 0; i < tr.notes.length; i++) {
+      var n = tr.notes[i], nx = tr.notes[i + 1];
+      if (merge && nx && nx.lyric === "ー" && nx.start === n.end && sec(n.end) - sec(n.start) < ORNAMENT_SEC) {
+        out.push({ start: n.start, end: nx.end, key: nx.key, lyric: n.lyric }); i++; merged++; continue;
+      }
+      out.push({ start: n.start, end: n.end, key: n.key, lyric: n.lyric });
+    }
+    if (snap) out.forEach(function (n) {
+      var k = sungKey(sec(n.start), sec(n.end));
+      if (k !== null && k !== n.key) { n.key = k; snapped++; }
+    });
+    tr.notes = out; tr.stats.notes = out.length; tr.stats.mergedOrnaments = merged; tr.stats.snappedKeys = snapped;
+  }
+
+  // ---- SVP 解析 ----
+  function parseSvp(text, opts) {
+    var d = JSON.parse(text.replace(/\u0000+$/, ""));
+    var axis = makeTimeAxis((d.time && d.time.tempo) || [{ position: 0, bpm: 120 }]);
+    var meter = (d.time && d.time.meter && d.time.meter[0]) || { numerator: 4, denominator: 4 };
+    var lib = {};
+    (d.library || []).forEach(function (g) { lib[g.uuid] = g; });
+
+    var tracks = [];
+    (d.tracks || []).forEach(function (t) {
+      var refs = [{ ref: t.mainRef, group: t.mainGroup }];
+      (t.groups || []).forEach(function (r) { refs.push({ ref: r, group: lib[r.groupID] }); });
+
+      var notes = [], points = [], dropped = 0, bakedPoints = 0;
+      refs.forEach(function (rg) {
+        var g = rg.group, r = rg.ref || {};
+        if (!g || !g.notes || g.notes.length === 0) return;
+        var off = r.blickOffset || 0, pOff = r.pitchOffset || 0;
+        var gn = g.notes.slice().sort(function (a, b) { return a.onset - b.onset; });
+
+        gn.forEach(function (n) {
+          var ly = cleanLyric(n.lyrics);
+          if (ly === null) { dropped++; return; }
+          notes.push({ start: n.onset + off, end: n.onset + n.duration + off, key: n.pitch + pOff, lyric: ly });
+        });
+
+        // スクリプトと同じルール: b 以前に始まった最後のノート（無ければ先頭）
+        var keyAt = function (b) {
+          var lo = 0, hi = gn.length - 1, ans = 0;
+          while (lo <= hi) { var m = (lo + hi) >> 1; if (gn[m].onset <= b) { ans = m; lo = m + 1; } else hi = m - 1; }
+          return gn[ans].pitch;
+        };
+        var pd = g.parameters && g.parameters.pitchDelta && g.parameters.pitchDelta.points || [];
+        for (var i = 0; i + 1 < pd.length; i += 2) {
+          var b = pd[i], cents = pd[i + 1];
+          points.push({ sec: axis.blickToSec(b + off), key: keyAt(b) + pOff + cents / 100 });
+          bakedPoints++;
+        }
+      });
+
+      notes.sort(function (a, b) { return a.start - b.start; });
+      // 重なり解消
+      var fixed = [], trimmed = 0;
+      notes.forEach(function (n) {
+        var last = fixed[fixed.length - 1];
+        if (last && last.end > n.start) { last.end = n.start; trimmed++; if (last.end <= last.start) fixed.pop(); }
+        fixed.push(n);
+      });
+      points.sort(function (a, b) { return a.sec - b.sec; });
+      points = clipToNotes(points, fixed, axis);
+      tracks.push({ name: t.name || ("Track " + (tracks.length + 1)), notes: fixed, points: points,
+                    stats: { notes: fixed.length, droppedBreath: dropped, trimmedOverlaps: trimmed, pitchPoints: bakedPoints } });
+    });
+    tracks.forEach(function (tr) { tidyScore(tr, axis, !!(opts && opts.snapKeys), !(opts && opts.tidy === false)); });
+    return { axis: axis, meter: meter, tracks: tracks };
+  }
+
+  // ---- ピッチ点 → 5ms フレーム列 ----
+  function pointsToFrames(points, prefixSec) {
+    // 点列を「隙間 > MAX_GAP_SEC」で区切り、各区間を 5ms フレームに線形補間
+    var runs = [], seg = [];
+    var flush = function () {
+      if (seg.length >= 2) {
+        var t0 = seg[0].sec + prefixSec, tN = seg[seg.length - 1].sec + prefixSec;
+        var f = Math.ceil(t0 / FRAME_SEC - 1e-9), fEnd = Math.floor(tN / FRAME_SEC + 1e-9);
+        var vals = [], j = 0;
+        for (var k = f; k <= fEnd; k++) {
+          var t = k * FRAME_SEC - prefixSec;
+          while (j < seg.length - 2 && seg[j + 1].sec <= t) j++;
+          var p = seg[j], q = seg[j + 1];
+          var a = q.sec === p.sec ? 0 : Math.min(1, Math.max(0, (t - p.sec) / (q.sec - p.sec)));
+          vals.push(p.key + (q.key - p.key) * a);
+        }
+        if (vals.length >= 2) runs.push({ index: f, vals: vals });
+      }
+      seg = [];
+    };
+    for (var i = 0; i < points.length; i++) {
+      if (seg.length && points[i].sec - seg[seg.length - 1].sec > MAX_GAP_SEC) flush();
+      seg.push(points[i]);
+    }
+    flush();
+    return runs;
+  }
+
+  function keyToLogF0(key) { return Math.log(440 * Math.pow(2, (key - 69) / 12)); }
+
+  // ---- CCS 生成 ----
+  function buildCcs(parsed, opts) {
+    opts = opts || {};
+    var castId = opts.castId || "XSV-JPM-P";
+    var axis = parsed.axis, meter = parsed.meter;
+    var clk = function (b) { return Math.round(b / QUARTER * CCS_PER_QUARTER); };
+    var measureClock = Math.round(CCS_PER_QUARTER * 4 / meter.denominator * meter.numerator);
+    var prefixClock = measureClock;                                   // UtaFormatix と同じく 1小節の前置き
+    var prefixSec = measureClock / CCS_PER_QUARTER * 60 / axis.tempos[0].bpm;
+
+    var tempoXml = axis.tempos.map(function (t, i) {
+      return '<Sound Clock="' + (i === 0 ? 0 : clk(t.position) + prefixClock) + '" Tempo="' + t.bpm.toFixed(2) + '"/>';
+    }).join("");
+
+    var units = [], groups = [];
+    parsed.tracks.forEach(function (tr) {
+      if (opts.skipEmpty !== false && tr.notes.length === 0) return;
+      var id = uuid();
+      var notesXml = tr.notes.map(function (n) {
+        var s = clk(n.start) + prefixClock, e = clk(n.end) + prefixClock;
+        if (e <= s) e = s + 1;
+        return '<Note Clock="' + s + '" PitchStep="' + (((n.key % 12) + 12) % 12) + '" PitchOctave="' +
+          (Math.floor(n.key / 12) - 1) + '" Duration="' + (e - s) + '" Lyric="' + xmlEsc(n.lyric) + '"/>';
+      }).join("\n");
+
+      var paramXml = "";
+      if (opts.pitch !== false && tr.points.length > 0) {
+        var runs = pointsToFrames(tr.points, prefixSec);
+        if (runs.length) {
+          var data = [], lastEnd = null;
+          runs.forEach(function (r) {
+            r.vals.forEach(function (k, i) {
+              var v = keyToLogF0(k).toFixed(6);
+              data.push(i === 0 && r.index !== lastEnd ? '<Data Index="' + r.index + '">' + v + "</Data>" : "<Data>" + v + "</Data>");
+            });
+            lastEnd = r.index + r.vals.length;
+          });
+          paramXml = '<Parameter><LogF0 Length="' + (lastEnd + MIN_LOGF0_TAIL) + '">' + data.join("") + "</LogF0></Parameter>";
+          tr.stats.logF0Frames = data.length;
+        }
+      }
+
+      units.push(
+        '<Unit Version="1.0" Id="" Category="SingerSong" Group="' + id + '" StartTime="00:00:00" Duration="00:00:02" CastId="' + castId + '" Language="Japanese">\n' +
+        '<Song Version="1.02">\n<Tempo>' + tempoXml + '</Tempo>\n' +
+        '<Beat><Time Clock="0" Beats="' + meter.numerator + '" BeatType="' + meter.denominator + '"/></Beat>\n' +
+        '<Score>\n<Key Clock="0" Fifths="0" Mode="0"/>\n' + notesXml + "\n</Score>\n" + paramXml + "\n</Song>\n</Unit>");
+      groups.push('<Group Version="1.0" Id="' + id + '" Category="SingerSong" Name="' + xmlEsc(tr.name) +
+        '" Color="#FFAF1F14" Volume="0" Pan="0" IsSolo="false" IsMuted="false" CastId="' + castId + '" Language="Japanese"/>');
+    });
+
+    return '<?xml version="1.0" encoding="utf-8"?>\n<Scenario Code="7251BC4B6168E7B2992FA620BD3E1E77">\n' +
+      '<Generation>\n<Author Version="3.2.21.2"/>\n<TTS Version="3.1.0"><Dictionary Version="1.4.0"/><SoundSources/></TTS>\n' +
+      '<SVSS Version="3.0.5"><Dictionary Version="1.0.0"/><SoundSources>' +
+      '<SoundSource Version="1.0.0" Id="XSV-JPF-W" Name="緑咲 香澄"/><SoundSource Version="1.0.0" Id="XSV-JPM-P" Name="赤咲 湊"/>' +
+      '</SoundSources></SVSS>\n</Generation>\n<Sequence Id="">\n<Scene Id="">\n<Units>\n' + units.join("\n") +
+      '\n</Units>\n<Groups>\n' + groups.join("\n") + '\n</Groups>\n<SoundSetting Rhythm="' + meter.numerator + "/" + meter.denominator +
+      '" Tempo="' + axis.tempos[0].bpm + '"/>\n</Scene>\n</Sequence>\n</Scenario>\n';
+  }
+
+
+  // ---- VoiSona (.tssln) : JUCE ValueTree バイナリ ----
+  // テンプレートは UtaFormatix3 同梱の VoiSona 1.10.1 保存ファイル
+  var TSSLN_TEMPLATE_B64 = "VFNTb2x1dGlvbgABAVZlcnNpb25PZkFwcEZpbGVTYXZlZAABCgUxLjEwLjEuMAABA1BsYXlDb250cm9sAAEETG9vcAABAQNMb29wU3RhcnQAAQkEAAAAAAAAAABMb29wRW5kAAEJBAAAAAAAAAAAUGxheVBvc2l0aW9uAAEJBAAAAAAAAAAAAFRyYWNrcwAAAQFUcmFjawABBlR5cGUAAQUBAAAAAE5hbWUAAQkFU2luZ2VyMQBTdGF0ZQABBQEAAAAAVm9sdW1lAAEJBAAAAAAAAAAAUGFuAAEJBAAAAAAAAAAAUGx1Z2luRGF0YQACMgQIU3RhdGVJbmZvcm1hdGlvbgABAVZlcnNpb25PZkFwcEZpbGVTYXZlZAABCgUxLjEwLjEuMAABClNvbmdFZGl0b3IAAQJFZGl0b3JXaWR0aAABBQEOBQAARWRpdG9ySGVpZ2h0AAEFAegBAAAAQ29udHJvbFBhbmVsU3RhdHVzAAEEUXVhbnRpemF0aW9uAAEFAQgAAABSZWNvcmROb3RlAAEBAlJlY29yZFRlbXBvAAEBAkVkaXRUb29sAAEFAQIAAAAAQWRqdXN0VG9vbEJhclN0YXR1cwABAk1haW5QYW5lbAABBQH/////U3ViUGFuZWwAAQUBAQAAAABNYWluUGFuZWxTdGF0dXMAAQRTY2FsZVhfVjIAAQkEAQAAAAAAFEBTY2FsZVkAAQkEAAAAAAAA4D9TY3JvbGxYAAEJBAAAAAAAAIA9U2Nyb2xsWQABCQQqRg1/m2K0vwBQYW5lbENvbnRyb2xsZXJTdGF0dXMAAQRUZW1wb1BhbmVsAAEBAkJlYXRQYW5lbAABAQNLZXlQYW5lbAABAQJEeW5hbWljc1BhbmVsAAEBAgBWb2ljZUluZm9ybWF0aW9uAAEFQ2hhcmFjdGVyTmFtZQABCAVDaGlzLUEAVm9pY2VGaWxlTmFtZQABJAVuaXRlY2gtanBfamFfSlBfZjAwOF9zdnNzLnRzbnZvaWNlAExhbmd1YWdlAAEHBWphX0pQAFZvaWNlVmVyc2lvbgABBwUyLjAuMABBY3RpdmVBZnRlclRoaXNWZXJzaW9uAAEJBTEuNy4xLjIAAQJFbW90aW9uTGlzdAAAAQFFbW90aW9uAAECTGFiZWwAAQgFTm9ybWFsAFJhdGlvAAEJBAAAAAAAAPA/AE5ldXJhbFZvY29kZXJMaXN0AAAAR2xvYmFsUGFyYW1ldGVycwABBUdsb2JhbFR1bmUAAQkEAAAAAAAAAABHbG9iYWxWaWJBbXAAAQkEAAAAAAAA8D9HbG9iYWxWaWJGcnEAAQkEAAAAAAAA8D9HbG9iYWxBbHBoYQABCQQAAAAAAAAAAEdsb2JhbEh1c2t5AAEJBAAAAAAAAAAAAFNvbmcAAAEDVGVtcG8AAAEBU291bmQAAQJDbG9jawABBQEAAAAAVGVtcG8AAQkEAAAAAAAAXkAAQmVhdAAAAQFUaW1lAAEDQ2xvY2sAAQUBAAAAAEJlYXRzAAEFAQQAAABCZWF0VHlwZQABBQEEAAAAAFNjb3JlAAABAktleQABA0Nsb2NrAAEFAQAAAABGaWZ0aHMAAQUBAAAAAE1vZGUAAQUBAAAAAABEeW5hbWljcwABAkNsb2NrAAEFAQAAAABWYWx1ZQABBQEFAAAAAFBhcmFtZXRlcgABAVZvY29kZXJMb2dGMAABCQQAAAAAAAAAAABTaWduZXJDb25maWcAAAAAR1VJU3RhdHVzAAEDU2NhbGVYAAEJBAAAAAAAAFlAU2NhbGVZAAEJBAEAAAAAAOA/R3JpZE1vZGUAAQUBAQAAAAA=";
+
+  function b64ToBytes(s) {
+    if (typeof Buffer !== "undefined") return new Uint8Array(Buffer.from(s, "base64"));
+    var bin = atob(s), u = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return u;
+  }
+  var te = typeof TextEncoder !== "undefined" ? new TextEncoder() : null;
+  var td = typeof TextDecoder !== "undefined" ? new TextDecoder() : null;
+
+  function jParse(b, pos) {
+    var p = { i: pos || 0 };
+    function cint() { var w = b[p.i++], v = 0; for (var k = 0; k < w; k++) v += b[p.i++] * Math.pow(256, k); return v; }
+    function str() { var j = p.i; while (b[j] !== 0) j++; var s = td.decode(b.subarray(p.i, j)); p.i = j + 1; return s; }
+    function variant() {
+      var n = cint(), end = p.i + n;
+      var v = { t: n ? b[p.i] : 0, raw: b.slice(p.i, end) };
+      p.i = end; return v;
+    }
+    function node() {
+      var nd = { name: str(), attrs: [], children: [] };
+      var na = cint();
+      for (var k = 0; k < na; k++) { var key = str(); nd.attrs.push([key, variant()]); }
+      var nc = cint();
+      for (var c = 0; c < nc; c++) nd.children.push(node());
+      return nd;
+    }
+    return node();
+  }
+
+  function vInt(x) { var r = new Uint8Array(5); r[0] = 1; new DataView(r.buffer).setInt32(1, x, true); return { raw: r }; }
+  function vDbl(x) { var r = new Uint8Array(9); r[0] = 4; new DataView(r.buffer).setFloat64(1, x, true); return { raw: r }; }
+  function vStr(s) { var e = te.encode(s), r = new Uint8Array(e.length + 2); r[0] = 5; r.set(e, 1); return { raw: r }; }
+  function vBin(u) { var r = new Uint8Array(u.length + 1); r[0] = 8; r.set(u, 1); return { raw: r }; }
+
+  function jBuild(root) {
+    var parts = [], len = 0;
+    function push(u) { parts.push(u); len += u.length; }
+    function cint(v) {
+      var bytes = []; do { bytes.push(v % 256); v = Math.floor(v / 256); } while (v > 0);
+      push(new Uint8Array([bytes.length].concat(bytes)));
+    }
+    function str(s) { var e = te.encode(s); push(e); push(new Uint8Array([0])); }
+    function node(nd) {
+      str(nd.name); cint(nd.attrs.length);
+      nd.attrs.forEach(function (a) { str(a[0]); cint(a[1].raw.length); push(a[1].raw); });
+      cint(nd.children.length); nd.children.forEach(node);
+    }
+    node(root);
+    var out = new Uint8Array(len), o = 0;
+    parts.forEach(function (u) { out.set(u, o); o += u.length; });
+    return out;
+  }
+
+  function child(nd, name) { for (var i = 0; i < nd.children.length; i++) if (nd.children[i].name === name) return nd.children[i]; return null; }
+  function setAttr(nd, key, v) {
+    for (var i = 0; i < nd.attrs.length; i++) if (nd.attrs[i][0] === key) { nd.attrs[i][1] = v; return; }
+    nd.attrs.push([key, v]);
+  }
+  function el(name, attrs, children) { return { name: name, attrs: attrs || [], children: children || [] }; }
+
+  function buildTssln(parsed, opts) {
+    opts = opts || {};
+    var axis = parsed.axis, meter = parsed.meter;
+    var clk = function (b) { return Math.round(b / QUARTER * CCS_PER_QUARTER); };
+    var root = jParse(b64ToBytes(TSSLN_TEMPLATE_B64));
+    var tracksNode = child(root, "Tracks");
+    var baseTrack = tracksNode.children[0];
+    var basePd = null; baseTrack.attrs.forEach(function (a) { if (a[0] === "PluginData") basePd = a[1].raw.slice(1); });
+    var newTracks = [];
+
+    parsed.tracks.forEach(function (tr) {
+      if (tr.notes.length === 0) return;
+      var t = jParse(jBuild(baseTrack));            // deep copy
+      setAttr(t, "Name", vStr(tr.name));
+      var si = jParse(basePd);
+      var song = child(si, "Song");
+      child(song, "Tempo").children = axis.tempos.map(function (tp, i) {
+        return el("Sound", [["Clock", vInt(i === 0 ? 0 : clk(tp.position))], ["Tempo", vDbl(tp.bpm)]]);
+      });
+      child(song, "Beat").children = [el("Time", [["Clock", vInt(0)], ["Beats", vInt(meter.numerator)], ["BeatType", vInt(meter.denominator)]])];
+      var score = child(song, "Score");
+      tr.notes.forEach(function (n) {
+        var s = clk(n.start), e = clk(n.end); if (e <= s) e = s + 1;
+        score.children.push(el("Note", [
+          ["PitchStep", vInt(((n.key % 12) + 12) % 12)], ["PitchOctave", vInt(Math.floor(n.key / 12) - 1)],
+          ["Lyric", vStr(n.lyric)], ["Phoneme", vStr("")], ["Clock", vInt(s)], ["Syllabic", vInt(0)], ["Duration", vInt(e - s)]]));
+      });
+
+      if (opts.pitch !== false && tr.points.length > 0) {
+        var runs = pointsToFrames(tr.points, 0);     // VoiSona: 前置き小節なし、フレーム0 = Clock 0
+        if (runs.length) {
+          var data = [], lastEnd = null;
+          runs.forEach(function (r) {
+            r.vals.forEach(function (k, i) {
+              var at = [];
+              if (i === 0 && r.index !== lastEnd) at.push(["Index", vInt(r.index)]);
+              at.push(["Value", vDbl(keyToLogF0(k))]);
+              data.push(el("Data", at));
+            });
+            lastEnd = r.index + r.vals.length;
+          });
+          var param = child(si, "Parameter");
+          param.children = param.children.filter(function (c) { return c.name !== "LogF0"; });
+          param.children.push(el("LogF0", [["Length", vInt(lastEnd + MIN_LOGF0_TAIL)]], data));
+          tr.stats.logF0Frames = data.length;
+        }
+      }
+      setAttr(t, "PluginData", vBin(jBuild(si)));
+      newTracks.push(t);
+    });
+    tracksNode.children = newTracks;
+    return jBuild(root);
+  }
+
+  var api = { parseSvp: parseSvp, buildCcs: buildCcs, buildTssln: buildTssln, pointsToFrames: pointsToFrames, cleanLyric: cleanLyric };
+  if (typeof module !== "undefined" && module.exports) module.exports = api; else root.svp2ccs = api;
+})(this);
+</script>
+<script>{
+const $=id=>document.getElementById(id),drop=$("drop"),file=$("file"),out=$("out");
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let last=null;
+if(/^https?:$/.test(location.protocol))$("dl").hidden=false;
+drop.onclick=()=>file.click();
+drop.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();file.click()}};
+drop.ondragover=e=>{e.preventDefault();drop.classList.add("on")};
+drop.ondragleave=()=>drop.classList.remove("on");
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove("on");if(e.dataTransfer.files[0])load(e.dataTransfer.files[0])};
+file.onchange=()=>file.files[0]&&load(file.files[0]);
+["pitch","merge","snap"].forEach(id=>$(id).onchange=()=>last&&run());
+function load(f){f.text().then(t=>{last={name:f.name,text:t};run()})}
+function run(){
+ try{
+  const o={tidy:$("merge").checked,snapKeys:$("snap").checked},po={pitch:$("pitch").checked};
+  const p1=svp2ccs.parseSvp(last.text,o),ccs=svp2ccs.buildCcs(p1,po);
+  const p2=svp2ccs.parseSvp(last.text,o),ts=svp2ccs.buildTssln(p2,po);
+  const baked=p1.tracks.some(x=>x.stats.pitchPoints>0);
+  const base=last.name.replace(/\.svp$/i,"");
+  const rows=p1.tracks.map(x=>"<tr><td>"+esc(x.name)+"</td><td>"+x.stats.notes+"</td><td>"+x.stats.droppedBreath+"</td><td>"+(x.stats.mergedOrnaments||0)+"</td><td>"+(x.stats.snappedKeys||0)+"</td><td>"+(x.stats.logF0Frames||0)+"</td></tr>").join("");
+  const u1=URL.createObjectURL(new Blob([ccs],{type:"application/octet-stream"})),u2=URL.createObjectURL(new Blob([ts],{type:"application/octet-stream"}));
+  out.innerHTML=(baked?'<p class="ok">焼き込みピッチを検出しました：'+esc(last.name)+'</p>':'<p class="warn">ピッチが焼き込まれていません。ノートと歌詞だけになります（先にスクリプトを実行して別名保存した .svp を入れてください）。</p>')+
+   '<div class="scroll"><table><tr><th>トラック</th><th>ノート</th><th>除外ブレス</th><th>結合</th><th>音高修正</th><th>ピッチ点</th></tr>'+rows+"</table></div>"+
+   '<div class="btns"><a class="btn" download="'+esc(base)+'.ccs" href="'+u1+'">CeVIO AI 用（.ccs）を保存</a><a class="btn" download="'+esc(base)+'.tssln" href="'+u2+'">VoiSona 用（.tssln）を保存</a></div>';
+ }catch(err){out.innerHTML='<p class="warn">読み込めませんでした: '+esc(err.message)+"</p>";}
+}
+}</script></body></html>

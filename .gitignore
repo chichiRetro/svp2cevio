@@ -1,0 +1,4 @@
+*.svp
+*.ccs
+*.tssln
+!download/*
