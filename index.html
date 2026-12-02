@@ -147,7 +147,7 @@ footer{margin:56px 0 0;padding:22px 0 36px;border-top:1px solid var(--line);font
 <section class="doc" id="limits" style="--c:var(--pink)"><h2>変換のルール</h2>
 <div class="box"><ul>
 <li>移せるのはノート・歌詞・ピッチ（音程）です。ラウドネス・テンション・ブレシネス・ボーカルモードなどは対応するパラメータがないため移せません。</li>
-<li>ノートは SynthV の楽譜どおりに書き出します（分割・結合はしません）。</li>
+<li>ノートは SynthV の楽譜どおりに書き出します。ただし英語など、かな以外の歌詞の後ろの伸ばし（「-」）は CeVIO ／ VoiSona では無音になるため、前のノートにつなげて1つの長いノートにします（音程はピッチ線で渡るので変わりません）。</li>
 <li>「br」や「ry」「aha」「eha」「oha」「uha」など SynthV 独自の記号ノートは、CeVIO ／ VoiSona では機能しないため除外します。</li>
 <li>音素で語尾に子音を足したノート（例：「で」に d e s）は、VoiSona では「です’」（全角アポストロフィで母音を落とす書き方）に、CeVIO では「です」に変換します。「.d a cl」のような音素直接入力はかなに直します。</li>
 <li>ノートの外側（フレーズ終わりの後ろ・ブレス区間）の SynthV ピッチは書き出さず、語尾は最後の音程を少しだけ保持します。</li>
@@ -334,6 +334,22 @@ footer{margin:56px 0 0;padding:22px 0 36px;border-top:1px solid var(--line);font
     tr.notes = out; tr.stats.notes = out.length; tr.stats.mergedOrnaments = merged; tr.stats.snappedKeys = snapped;
   }
 
+
+  // 英語など、かな以外の歌詞の後ろの「ー」は VoiSona / CeVIO では無音になるため、
+  // 前のノートに結合して伸ばす（ピッチはピッチ線で渡るので音程は変わらない）
+  function isKanaLyric(s) { return /[\u3040-\u30ff]/.test(s); }
+  function joinForeignExtensions(tr) {
+    var out = [], joined = 0;
+    tr.notes.forEach(function (n) {
+      var prev = out[out.length - 1];
+      if (n.lyric === "ー" && prev && prev.end === n.start && (prev.baseLyric ? !isKanaLyric(prev.baseLyric) : !isKanaLyric(prev.lyric))) {
+        prev.end = n.end; joined++; return;
+      }
+      out.push(n);
+    });
+    tr.notes = out; tr.stats.notes = out.length; tr.stats.joinedForeign = joined;
+  }
+
   // ---- SVP 解析 ----
   function parseSvp(text, opts) {
     var d = JSON.parse(text.replace(/\u0000+$/, ""));
@@ -390,6 +406,7 @@ footer{margin:56px 0 0;padding:22px 0 36px;border-top:1px solid var(--line);font
       tracks.push({ name: t.name || ("Track " + (tracks.length + 1)), notes: fixed, points: points,
                     stats: { notes: fixed.length, codas: codas, droppedBreath: dropped, trimmedOverlaps: trimmed, pitchPoints: bakedPoints } });
     });
+    tracks.forEach(function (tr) { joinForeignExtensions(tr); });
     tracks.forEach(function (tr) { tidyScore(tr, axis, !!(opts && opts.snapKeys), !(opts && opts.tidy === false)); });
     return { axis: axis, meter: meter, tracks: tracks };
   }
@@ -650,7 +667,7 @@ function run(){
   const baked=p1.tracks.some(x=>x.stats.pitchPoints>0);
   const base=last.name.replace(/\.svp$/i,"");
   const cards=p1.tracks.filter(x=>x.notes.length).map(x=>{const st=x.stats;
-   return '<div class="trk"><h3>'+esc(x.name)+'</h3><div class="meta">ノート '+st.notes+' ・ 除外 '+st.droppedBreath+(st.codas?' ・ 語尾子音 '+st.codas:'')+(st.snappedKeys?' ・ 音高修正 '+st.snappedKeys:'')+' ・ ピッチ '+(st.logF0Frames||0)+'</div>'+sparkline(x,p1.axis)+'</div>'}).join("");
+   return '<div class="trk"><h3>'+esc(x.name)+'</h3><div class="meta">ノート '+st.notes+' ・ 除外 '+st.droppedBreath+(st.joinedForeign?' ・ 英語の伸ばし結合 '+st.joinedForeign:'')+(st.codas?' ・ 語尾子音 '+st.codas:'')+(st.snappedKeys?' ・ 音高修正 '+st.snappedKeys:'')+' ・ ピッチ '+(st.logF0Frames||0)+'</div>'+sparkline(x,p1.axis)+'</div>'}).join("");
   const u1=URL.createObjectURL(new Blob([ccs],{type:"application/octet-stream"})),u2=URL.createObjectURL(new Blob([ts],{type:"application/octet-stream"}));
   out.innerHTML=(baked?'<p class="status ok"><span class="dot"></span>焼き込みピッチを検出しました：'+esc(last.name)+'</p>':'<p class="status warn"><span class="dot"></span>ピッチが焼き込まれていません。ノートと歌詞だけになります（先にスクリプトを実行して別名保存した .svp を入れてください）。</p>')+
    '<div class="tracks">'+cards+'</div>'+
