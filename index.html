@@ -102,7 +102,6 @@ footer{margin:56px 0 0;padding:22px 0 36px;border-top:1px solid var(--line);font
  </div>
  <div class="opts">
   <label><input type="checkbox" id="pitch" checked> ピッチ線を書き出す</label>
-  <label><input type="checkbox" id="merge" checked> 一瞬だけの装飾ノートを次の「ー」とまとめる</label>
   <label><input type="checkbox" id="snap"> 楽譜の音高を実際の音程に直す（通常オフ）</label>
  </div>
  <div id="out" aria-live="polite"></div>
@@ -148,6 +147,7 @@ footer{margin:56px 0 0;padding:22px 0 36px;border-top:1px solid var(--line);font
 <section class="doc" id="limits" style="--c:var(--pink)"><h2>変換のルール</h2>
 <div class="box"><ul>
 <li>移せるのはノート・歌詞・ピッチ（音程）です。ラウドネス・テンション・ブレシネス・ボーカルモードなどは対応するパラメータがないため移せません。</li>
+<li>ノートは SynthV の楽譜どおりに書き出します（分割・結合はしません）。</li>
 <li>「br」や「ry」「aha」「eha」「oha」「uha」など SynthV 独自の記号ノートは、CeVIO ／ VoiSona では機能しないため除外します。</li>
 <li>音素で語尾に子音を足したノート（例：「で」に d e s）は、VoiSona では「です’」（全角アポストロフィで母音を落とす書き方）に、CeVIO では「です」に変換します。「.d a cl」のような音素直接入力はかなに直します。</li>
 <li>ノートの外側（フレーズ終わりの後ろ・ブレス区間）の SynthV ピッチは書き出さず、語尾は最後の音程を少しだけ保持します。</li>
@@ -630,7 +630,7 @@ drop.ondragover=e=>{e.preventDefault();drop.classList.add("on")};
 drop.ondragleave=()=>drop.classList.remove("on");
 drop.ondrop=e=>{e.preventDefault();drop.classList.remove("on");if(e.dataTransfer.files[0])load(e.dataTransfer.files[0])};
 file.onchange=()=>file.files[0]&&load(file.files[0]);
-["pitch","merge","snap"].forEach(id=>$(id).onchange=()=>last&&run());
+["pitch","snap"].forEach(id=>$(id).onchange=()=>last&&run());
 function load(f){f.text().then(t=>{last={name:f.name,text:t};run()})}
 function sparkline(tr,axis){
  const W=600,H=84,ns=tr.notes;if(!ns.length)return"";
@@ -644,13 +644,13 @@ function sparkline(tr,axis){
 }
 function run(){
  try{
-  const o={tidy:$("merge").checked,snapKeys:$("snap").checked},po={pitch:$("pitch").checked};
+  const o={tidy:false,snapKeys:$("snap").checked},po={pitch:$("pitch").checked};
   const p1=svp2ccs.parseSvp(last.text,o),ccs=svp2ccs.buildCcs(p1,po);
   const p2=svp2ccs.parseSvp(last.text,o),ts=svp2ccs.buildTssln(p2,po);
   const baked=p1.tracks.some(x=>x.stats.pitchPoints>0);
   const base=last.name.replace(/\.svp$/i,"");
   const cards=p1.tracks.filter(x=>x.notes.length).map(x=>{const st=x.stats;
-   return '<div class="trk"><h3>'+esc(x.name)+'</h3><div class="meta">ノート '+st.notes+' ・ 除外 '+st.droppedBreath+' ・ 結合 '+(st.mergedOrnaments||0)+(st.codas?' ・ 語尾子音 '+st.codas:'')+(st.snappedKeys?' ・ 音高修正 '+st.snappedKeys:'')+' ・ ピッチ '+(st.logF0Frames||0)+'</div>'+sparkline(x,p1.axis)+'</div>'}).join("");
+   return '<div class="trk"><h3>'+esc(x.name)+'</h3><div class="meta">ノート '+st.notes+' ・ 除外 '+st.droppedBreath+(st.codas?' ・ 語尾子音 '+st.codas:'')+(st.snappedKeys?' ・ 音高修正 '+st.snappedKeys:'')+' ・ ピッチ '+(st.logF0Frames||0)+'</div>'+sparkline(x,p1.axis)+'</div>'}).join("");
   const u1=URL.createObjectURL(new Blob([ccs],{type:"application/octet-stream"})),u2=URL.createObjectURL(new Blob([ts],{type:"application/octet-stream"}));
   out.innerHTML=(baked?'<p class="status ok"><span class="dot"></span>焼き込みピッチを検出しました：'+esc(last.name)+'</p>':'<p class="status warn"><span class="dot"></span>ピッチが焼き込まれていません。ノートと歌詞だけになります（先にスクリプトを実行して別名保存した .svp を入れてください）。</p>')+
    '<div class="tracks">'+cards+'</div>'+
