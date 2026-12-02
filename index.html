@@ -34,7 +34,7 @@ footer{margin-top:40px;font-size:13px;color:var(--mut)}
 </style></head><body><main>
 <h1>Synthesizer V → CeVIO AI / VoiSona 変換キット</h1>
 <p class="lead">SynthV の AI が歌っている「実際のピッチ」をそのまま CeVIO AI（.ccs）と VoiSona（.tssln）に持っていくための道具です。ファイルはこのパソコンの中だけで処理され、どこにも送信されません。</p>
-<p id="dl" class="btns" hidden><a class="btn" href="download/svp2cevio_kit_v1.0.zip" download>キット一式をダウンロード（zip）</a></p>
+<p class="btns"><a class="btn" href="https://chichiretro.github.io/svp2cevio/download/svp2cevio_kit_v1.0.zip">キット一式をダウンロード（zip）</a></p>
 <nav class="scroll"><a href="#convert">変換する</a><a href="#install">インストール</a><a href="#howto">使い方</a><a href="#after">変換後の扱い</a><a href="#limits">できないこと</a><a href="#trouble">困ったとき</a><a href="#license">ライセンス</a></nav>
 
 <section id="convert" class="card">
@@ -481,8 +481,18 @@ footer{margin-top:40px;font-size:13px;color:var(--mut)}
 <script>{
 const $=id=>document.getElementById(id),drop=$("drop"),file=$("file"),out=$("out");
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let last=null;
-if(/^https?:$/.test(location.protocol))$("dl").hidden=false;
+let last=null,dl=null;
+if(window.claude&&window.claude.use){window.claude.use("downloads").then(d=>{dl=d;if(last)run()}).catch(()=>{})}
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+function makeZip(files){const enc=new TextEncoder(),parts=[],cen=[];let off=0;
+ for(const [name,data] of files){const nm=enc.encode(name),crc=crc32(data),h=new DataView(new ArrayBuffer(30));
+  h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x800,true);h.setUint32(14,crc,true);h.setUint32(18,data.length,true);h.setUint32(22,data.length,true);h.setUint16(26,nm.length,true);
+  parts.push(new Uint8Array(h.buffer),nm,data);
+  const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x800,true);c.setUint32(16,crc,true);c.setUint32(20,data.length,true);c.setUint32(24,data.length,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+  cen.push(new Uint8Array(c.buffer),nm);off+=30+nm.length+data.length}
+ const cs=cen.reduce((a,b)=>a+b.length,0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+ const all=[...parts,...cen,new Uint8Array(e.buffer)],out=new Uint8Array(all.reduce((a,b)=>a+b.length,0));let o=0;for(const a of all){out.set(a,o);o+=a.length}return out}
 drop.onclick=()=>file.click();
 drop.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();file.click()}};
 drop.ondragover=e=>{e.preventDefault();drop.classList.add("on")};
@@ -502,7 +512,11 @@ function run(){
   const u1=URL.createObjectURL(new Blob([ccs],{type:"application/octet-stream"})),u2=URL.createObjectURL(new Blob([ts],{type:"application/octet-stream"}));
   out.innerHTML=(baked?'<p class="ok">焼き込みピッチを検出しました：'+esc(last.name)+'</p>':'<p class="warn">ピッチが焼き込まれていません。ノートと歌詞だけになります（先にスクリプトを実行して別名保存した .svp を入れてください）。</p>')+
    '<div class="scroll"><table><tr><th>トラック</th><th>ノート</th><th>除外ブレス</th><th>結合</th><th>音高修正</th><th>ピッチ点</th></tr>'+rows+"</table></div>"+
-   '<div class="btns"><a class="btn" download="'+esc(base)+'.ccs" href="'+u1+'">CeVIO AI 用（.ccs）を保存</a><a class="btn" download="'+esc(base)+'.tssln" href="'+u2+'">VoiSona 用（.tssln）を保存</a></div>';
+   (dl?'<div class="btns"><button class="btn" id="savezip" type="button">.ccs と .tssln をまとめて保存（zip）</button></div><p id="savemsg" class="lead"></p>'
+      :'<div class="btns"><a class="btn" download="'+esc(base)+'.ccs" href="'+u1+'">CeVIO AI 用（.ccs）を保存</a><a class="btn" download="'+esc(base)+'.tssln" href="'+u2+'">VoiSona 用（.tssln）を保存</a></div>');
+  if(dl){$("savezip").onclick=()=>{const msg=$("savemsg");msg.textContent="";
+    const z=makeZip([[base+".ccs",new TextEncoder().encode(ccs)],[base+".tssln",ts]]);
+    dl.save({filename:base+"_cevio_voisona.zip",data:new Blob([z])}).then(()=>{msg.textContent="保存しました。zip を解凍すると .ccs と .tssln が入っています。"}).catch(e=>{msg.textContent=e&&e.code==="declined"?"保存をキャンセルしました。":"このビューでは保存できませんでした（"+esc((e&&e.code)||"error")+"）。ブラウザで開き直してください。"});};}
  }catch(err){out.innerHTML='<p class="warn">読み込めませんでした: '+esc(err.message)+"</p>";}
 }
 }</script></body></html>
