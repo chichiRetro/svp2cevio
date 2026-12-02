@@ -150,7 +150,7 @@ footer{margin:56px 0 0;padding:22px 0 36px;border-top:1px solid var(--line);font
 <li>移せるのはノート・歌詞・ピッチ（音程）です。ラウドネス・テンション・ブレシネス・ボーカルモードなどは対応するパラメータがないため移せません。</li>
 <li>ノートは SynthV の楽譜どおりに書き出します（「装飾ノートをまとめる」をオンにした場合を除く）。ただし英語など、かな以外の歌詞の後ろの伸ばし（「-」）は CeVIO ／ VoiSona では無音になるため、前のノートにつなげて1つの長いノートにします（音程はピッチ線で渡るので変わりません）。VoiSona 用では英語の歌詞を VoiSona と同じ大文字表記にします。</li>
 <li>「br」や「ry」「aha」「eha」「oha」「uha」など SynthV 独自の記号ノートは、CeVIO ／ VoiSona では機能しないため除外します。</li>
-<li>音素で語尾に子音を足したノート（例：「で」に d e s）は、VoiSona では「です’」（全角アポストロフィで母音を落とす書き方）に、CeVIO では「です」に変換します。「.d a cl」のような音素直接入力はかなに直します。</li>
+<li>音素で語尾に子音を足したノート（例：「で」に d e s）は、VoiSona では「です’」（全角アポストロフィで母音を落とす書き方）に、CeVIO では「です」に変換します。後ろに伸ばし（「-」）が続く場合は、子音が伸ばしの最後に来るよう1つのノートにまとめます。「.d a cl」のような音素直接入力はかなに直します。</li>
 <li>ノートの外側（フレーズ終わりの後ろ・ブレス区間）の SynthV ピッチは書き出さず、語尾は最後の音程を少しだけ保持します。</li>
 <li>テンポ変更のある曲は理論上対応していますが、テンポ一定の曲でしか確認していません。</li>
 </ul></div>
@@ -343,8 +343,13 @@ footer{margin:56px 0 0;padding:22px 0 36px;border-top:1px solid var(--line);font
     var out = [], joined = 0;
     tr.notes.forEach(function (n) {
       var prev = out[out.length - 1];
-      if (n.lyric === "ー" && prev && prev.end === n.start && (prev.baseLyric ? !isKanaLyric(prev.baseLyric) : !isKanaLyric(prev.lyric))) {
+      if (n.lyric === "ー" && prev && prev.end === n.start && !isKanaLyric(prev.lyric)) {
         prev.end = n.end; joined++; return;
+      }
+      // 語尾に子音を足したノート（ごす’ など）の後ろの「ー」もつなげる。
+      // SynthV では子音は伸ばしの最後に来るが、分けたままだと子音が短いノートに押し込まれて消えるため
+      if (n.lyric === "ー" && prev && prev.end === n.start && prev.coda) {
+        prev.end = n.end; tr.stats.joinedCoda = (tr.stats.joinedCoda || 0) + 1; return;
       }
       out.push(n);
     });
