@@ -148,7 +148,7 @@ footer{margin:56px 0 0;padding:22px 0 36px;border-top:1px solid var(--line);font
 <section class="doc" id="limits" style="--c:var(--pink)"><h2>変換のルール</h2>
 <div class="box"><ul>
 <li>移せるのはノート・歌詞・ピッチ（音程）です。ラウドネス・テンション・ブレシネス・ボーカルモードなどは対応するパラメータがないため移せません。</li>
-<li>ノートは SynthV の楽譜どおりに書き出します（「装飾ノートをまとめる」をオンにした場合を除く）。ただし英語など、かな以外の歌詞の後ろの伸ばし（「-」）は CeVIO ／ VoiSona では無音になるため、前のノートにつなげて1つの長いノートにします（音程はピッチ線で渡るので変わりません）。</li>
+<li>ノートは SynthV の楽譜どおりに書き出します（「装飾ノートをまとめる」をオンにした場合を除く）。ただし英語など、かな以外の歌詞の後ろの伸ばし（「-」）は CeVIO ／ VoiSona では無音になるため、前のノートにつなげて1つの長いノートにします（音程はピッチ線で渡るので変わりません）。VoiSona 用では英語の歌詞を VoiSona と同じ大文字表記にします。</li>
 <li>「br」や「ry」「aha」「eha」「oha」「uha」など SynthV 独自の記号ノートは、CeVIO ／ VoiSona では機能しないため除外します。</li>
 <li>音素で語尾に子音を足したノート（例：「で」に d e s）は、VoiSona では「です’」（全角アポストロフィで母音を落とす書き方）に、CeVIO では「です」に変換します。「.d a cl」のような音素直接入力はかなに直します。</li>
 <li>ノートの外側（フレーズ終わりの後ろ・ブレス区間）の SynthV ピッチは書き出さず、語尾は最後の音程を少しだけ保持します。</li>
@@ -592,7 +592,7 @@ footer{margin:56px 0 0;padding:22px 0 36px;border-top:1px solid var(--line);font
         var s = clk(n.start), e = clk(n.end); if (e <= s) e = s + 1;
         score.children.push(el("Note", [
           ["PitchStep", vInt(((n.key % 12) + 12) % 12)], ["PitchOctave", vInt(Math.floor(n.key / 12) - 1)],
-          ["Lyric", vStr(n.coda ? n.lyric + n.coda + "\u2019" : n.lyric)], ["Phoneme", vStr("")], ["Clock", vInt(s)], ["Syllabic", vInt(0)], ["Duration", vInt(e - s)]]));
+          ["Lyric", vStr(n.coda ? n.lyric + n.coda + "\u2019" : (/^[A-Za-z'\-]+$/.test(n.lyric) ? n.lyric.toUpperCase() : n.lyric))], ["Phoneme", vStr("")], ["Clock", vInt(s)], ["Syllabic", vInt(0)], ["Duration", vInt(e - s)]]));
       });
 
       if (opts.pitch !== false && tr.points.length > 0) {
