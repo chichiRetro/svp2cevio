@@ -151,7 +151,7 @@ footer{margin:56px 0 0;padding:22px 0 36px;border-top:1px solid var(--line);font
 <li>移せるのはノート・歌詞・ピッチ（音程）です。ラウドネス・テンション・ブレシネス・ボーカルモードなどは対応するパラメータがないため移せません。</li>
 <li>ノートは SynthV の楽譜どおりに書き出します（「装飾ノートをまとめる」をオンにした場合を除く）。ただし英語など、かな以外の歌詞の後ろの伸ばし（「-」）は CeVIO ／ VoiSona では無音になるため、前のノートにつなげて1つの長いノートにします（音程はピッチ線で渡るので変わりません）。VoiSona 用では英語の歌詞を VoiSona と同じ大文字表記にします。</li>
 <li>「br」や「ry」「aha」「eha」「oha」「uha」など SynthV 独自の記号ノートは、CeVIO ／ VoiSona では機能しないため除外します。</li>
-<li>音素で語尾に子音を足したノート（例：「で」に d e s）は、VoiSona では「です’」（全角アポストロフィで母音を落とす書き方）に、CeVIO では「です」に変換します。後ろに伸ばし（「-」）が続く場合は、子音が伸ばしの最後に来るよう1つのノートにまとめます。「.d a cl」のような音素直接入力はかなに直します。英語ノートに音素指定がある場合（例：「Toe」に t ow sh）は、日本語の音に置き換えて「とし」のようにかなで書き出します。</li>
+<li>音素で語尾に子音を足したノート（例：「で」に d e s）は、VoiSona では「です’」（全角アポストロフィで母音を落とす書き方）に、CeVIO では歌詞「です」＋音素「d,e,s」に変換します。後ろに伸ばし（「-」）が続く場合は、子音が伸ばしの最後に来るよう1つのノートにまとめます。「.d a cl」のような音素直接入力はかなに直します。英語ノートに音素指定がある場合（例：「Toe」に t ow sh）は、日本語の音に置き換えて「とし」のようにかなで書き出します。</li>
 <li>ノートの外側（フレーズ終わりの後ろ・ブレス区間）の SynthV ピッチは書き出さず、語尾は最後の音程を少しだけ保持します。</li>
 <li>「フレーズ末尾の跳ね上がり・落ち込みを抑える」（標準オン）：フレーズ最後のノートの終わり 0.12 秒で、楽譜の音に一度届いたあと ±1 半音より外れる部分を抑えます。SynthV では声が消えかけて聞こえない部分ですが、CeVIO ／ VoiSona でははっきり歌われて「音が飛ぶ」原因になります。</li>
 <li>テンポ変更のある曲は理論上対応していますが、テンポ一定の曲でしか確認していません。</li>
@@ -326,9 +326,9 @@ footer{margin:56px 0 0;padding:22px 0 36px;border-top:1px solid var(--line);font
     for (var i = 0; i < tr.notes.length; i++) {
       var n = tr.notes[i], nx = tr.notes[i + 1];
       if (merge && nx && nx.lyric === "ー" && nx.start === n.end && sec(n.end) - sec(n.start) < ORNAMENT_SEC) {
-        out.push({ start: n.start, end: nx.end, key: nx.key, lyric: n.lyric, coda: n.coda || nx.coda }); i++; merged++; continue;
+        out.push({ start: n.start, end: nx.end, key: nx.key, lyric: n.lyric, coda: n.coda || nx.coda, phon: n.phon || nx.phon }); i++; merged++; continue;
       }
-      out.push({ start: n.start, end: n.end, key: n.key, lyric: n.lyric, coda: n.coda });
+      out.push({ start: n.start, end: n.end, key: n.key, lyric: n.lyric, coda: n.coda, phon: n.phon });
     }
     if (snap) out.forEach(function (n) {
       var k = sungKey(sec(n.start), sec(n.end));
@@ -422,14 +422,16 @@ footer{margin:56px 0 0;padding:22px 0 36px;border-top:1px solid var(--line);font
           var phSrc = rawLy.charAt(0) === "." ? rawLy.slice(1) : n.phonemes;
           var coda = ly !== "ー" ? codaOf(phSrc) : null;
           // 英語ノートに音素指定がある場合は、日本語音素に置き換えてかなにする
+          var phon = coda ? String(phSrc).trim().split(/[\s,]+/).filter(Boolean).join(",") : null;
           if (ly !== "ー" && n.phonemes && /^[A-Za-z']+$/.test(ly)) {
             var ja = englishToJaPhonemes(n.phonemes), toks = ja.split(" ");
             coda = codaOf(ja);
+            phon = coda ? toks.join(",") : null;
             var kana = phonemesToKana(coda ? toks.slice(0, -1).join(" ") : ja);
             if (kana) { ly = kana; engConverted++; }
           }
           if (coda) codas++;
-          notes.push({ start: n.onset + off, end: n.onset + n.duration + off, key: n.pitch + pOff, lyric: ly, coda: coda });
+          notes.push({ start: n.onset + off, end: n.onset + n.duration + off, key: n.pitch + pOff, lyric: ly, coda: coda, phon: phon });
         });
 
         // スクリプトと同じルール: b 以前に始まった最後のノート（無ければ先頭）
@@ -517,7 +519,8 @@ footer{margin:56px 0 0;padding:22px 0 36px;border-top:1px solid var(--line);font
         var s = clk(n.start) + prefixClock, e = clk(n.end) + prefixClock;
         if (e <= s) e = s + 1;
         return '<Note Clock="' + s + '" PitchStep="' + (((n.key % 12) + 12) % 12) + '" PitchOctave="' +
-          (Math.floor(n.key / 12) - 1) + '" Duration="' + (e - s) + '" Lyric="' + xmlEsc(n.lyric + (n.coda || "")) + '"/>';
+          (Math.floor(n.key / 12) - 1) + '" Duration="' + (e - s) + '" Lyric="' + xmlEsc(n.lyric + (n.coda || "")) + '"' +
+          (n.coda && n.phon ? ' Phonetic="' + xmlEsc(n.phon) + '"' : '') + '/>';
       }).join("\n");
 
       var paramXml = "";
