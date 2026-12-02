@@ -151,7 +151,7 @@ footer{margin:56px 0 0;padding:22px 0 36px;border-top:1px solid var(--line);font
 <li>移せるのはノート・歌詞・ピッチ（音程）です。ラウドネス・テンション・ブレシネス・ボーカルモードなどは対応するパラメータがないため移せません。</li>
 <li>ノートは SynthV の楽譜どおりに書き出します（「装飾ノートをまとめる」をオンにした場合を除く）。ただし英語など、かな以外の歌詞の後ろの伸ばし（「-」）は CeVIO ／ VoiSona では無音になるため、前のノートにつなげて1つの長いノートにします（音程はピッチ線で渡るので変わりません）。VoiSona 用では英語の歌詞を VoiSona と同じ大文字表記にします。</li>
 <li>「br」や「ry」「aha」「eha」「oha」「uha」など SynthV 独自の記号ノートは、CeVIO ／ VoiSona では機能しないため除外します。</li>
-<li>音素で語尾に子音を足したノート（例：「で」に d e s）は、VoiSona では「です’」（全角アポストロフィで母音を落とす書き方）に、CeVIO では「です」に変換します。後ろに伸ばし（「-」）が続く場合は、子音が伸ばしの最後に来るよう1つのノートにまとめます。「.d a cl」のような音素直接入力はかなに直します。</li>
+<li>音素で語尾に子音を足したノート（例：「で」に d e s）は、VoiSona では「です’」（全角アポストロフィで母音を落とす書き方）に、CeVIO では「です」に変換します。後ろに伸ばし（「-」）が続く場合は、子音が伸ばしの最後に来るよう1つのノートにまとめます。「.d a cl」のような音素直接入力はかなに直します。英語ノートに音素指定がある場合（例：「Toe」に t ow sh）は、日本語の音に置き換えて「とし」のようにかなで書き出します。</li>
 <li>ノートの外側（フレーズ終わりの後ろ・ブレス区間）の SynthV ピッチは書き出さず、語尾は最後の音程を少しだけ保持します。</li>
 <li>「フレーズ末尾の跳ね上がり・落ち込みを抑える」（標準オン）：フレーズ最後のノートの終わり 0.12 秒で、楽譜の音に一度届いたあと ±1 半音より外れる部分を抑えます。SynthV では声が消えかけて聞こえない部分ですが、CeVIO ／ VoiSona でははっきり歌われて「音が飛ぶ」原因になります。</li>
 <li>テンポ変更のある曲は理論上対応していますが、テンポ一定の曲でしか確認していません。</li>
@@ -383,6 +383,18 @@ footer{margin:56px 0 0;padding:22px 0 36px;border-top:1px solid var(--line);font
     tr.stats.tamedTail = tamed;
   }
 
+
+  // SynthV 英語音素（ARPAbet 系）→ 日本語音素。英語ノートに音素指定がある場合に使う
+  // （例: TOE [t ow sh] →「と」+ 語尾 sh =「とし’」）
+  var EN2JA = { aa: "a", ae: "a", ah: "a", ax: "a", er: "a", ao: "o", ow: "o", oy: "o i", aw: "a u", ay: "a i",
+    eh: "e", ey: "e", ih: "i", iy: "i", uh: "u", uw: "u", hh: "h", jh: "j", th: "s", dh: "z", ng: "N", l: "r",
+    zh: "j", dx: "r", w: "w", y: "y" };
+  function englishToJaPhonemes(ph) {
+    return String(ph).trim().split(/[\s,]+/).filter(Boolean).map(function (x) {
+      x = x.toLowerCase(); return EN2JA.hasOwnProperty(x) ? EN2JA[x] : x;
+    }).join(" ");
+  }
+
   // ---- SVP 解析 ----
   function parseSvp(text, opts) {
     var d = JSON.parse(text.replace(/\u0000+$/, ""));
@@ -396,7 +408,7 @@ footer{margin:56px 0 0;padding:22px 0 36px;border-top:1px solid var(--line);font
       var refs = [{ ref: t.mainRef, group: t.mainGroup }];
       (t.groups || []).forEach(function (r) { refs.push({ ref: r, group: lib[r.groupID] }); });
 
-      var notes = [], points = [], dropped = 0, bakedPoints = 0, codas = 0;
+      var notes = [], points = [], dropped = 0, bakedPoints = 0, codas = 0, engConverted = 0;
       refs.forEach(function (rg) {
         var g = rg.group, r = rg.ref || {};
         if (!g || !g.notes || g.notes.length === 0) return;
@@ -407,7 +419,15 @@ footer{margin:56px 0 0;padding:22px 0 36px;border-top:1px solid var(--line);font
           var ly = cleanLyric(n.lyrics);
           if (ly === null) { dropped++; return; }
           var rawLy = String(n.lyrics || "").trim().replace(/^['\u2019\u2018]+/, "");
-          var coda = ly !== "ー" ? codaOf(rawLy.charAt(0) === "." ? rawLy.slice(1) : n.phonemes) : null;
+          var phSrc = rawLy.charAt(0) === "." ? rawLy.slice(1) : n.phonemes;
+          var coda = ly !== "ー" ? codaOf(phSrc) : null;
+          // 英語ノートに音素指定がある場合は、日本語音素に置き換えてかなにする
+          if (ly !== "ー" && n.phonemes && /^[A-Za-z']+$/.test(ly)) {
+            var ja = englishToJaPhonemes(n.phonemes), toks = ja.split(" ");
+            coda = codaOf(ja);
+            var kana = phonemesToKana(coda ? toks.slice(0, -1).join(" ") : ja);
+            if (kana) { ly = kana; engConverted++; }
+          }
           if (coda) codas++;
           notes.push({ start: n.onset + off, end: n.onset + n.duration + off, key: n.pitch + pOff, lyric: ly, coda: coda });
         });
@@ -437,7 +457,7 @@ footer{margin:56px 0 0;padding:22px 0 36px;border-top:1px solid var(--line);font
       points.sort(function (a, b) { return a.sec - b.sec; });
       points = clipToNotes(points, fixed, axis);
       tracks.push({ name: t.name || ("Track " + (tracks.length + 1)), notes: fixed, points: points,
-                    stats: { notes: fixed.length, codas: codas, droppedBreath: dropped, trimmedOverlaps: trimmed, pitchPoints: bakedPoints } });
+                    stats: { notes: fixed.length, codas: codas, engConverted: engConverted, droppedBreath: dropped, trimmedOverlaps: trimmed, pitchPoints: bakedPoints } });
     });
     tracks.forEach(function (tr) { joinForeignExtensions(tr); });
     if (!opts || opts.tameTails !== false) tracks.forEach(function (tr) { tameTails(tr, axis); });
@@ -701,7 +721,7 @@ function run(){
   const baked=p1.tracks.some(x=>x.stats.pitchPoints>0);
   const base=last.name.replace(/\.svp$/i,"");
   const cards=p1.tracks.filter(x=>x.notes.length).map(x=>{const st=x.stats;
-   return '<div class="trk"><h3>'+esc(x.name)+'</h3><div class="meta">ノート '+st.notes+' ・ 除外 '+st.droppedBreath+(st.mergedOrnaments?' ・ 結合 '+st.mergedOrnaments:'')+(st.joinedForeign?' ・ 英語の伸ばし結合 '+st.joinedForeign:'')+(st.codas?' ・ 語尾子音 '+st.codas:'')+(st.snappedKeys?' ・ 音高修正 '+st.snappedKeys:'')+' ・ ピッチ '+(st.logF0Frames||0)+'</div>'+sparkline(x,p1.axis)+'</div>'}).join("");
+   return '<div class="trk"><h3>'+esc(x.name)+'</h3><div class="meta">ノート '+st.notes+' ・ 除外 '+st.droppedBreath+(st.mergedOrnaments?' ・ 結合 '+st.mergedOrnaments:'')+(st.joinedForeign?' ・ 英語の伸ばし結合 '+st.joinedForeign:'')+(st.codas?' ・ 語尾子音 '+st.codas:'')+(st.engConverted?' ・ 英語音素→かな '+st.engConverted:'')+(st.snappedKeys?' ・ 音高修正 '+st.snappedKeys:'')+' ・ ピッチ '+(st.logF0Frames||0)+'</div>'+sparkline(x,p1.axis)+'</div>'}).join("");
   const u1=URL.createObjectURL(new Blob([ccs],{type:"application/octet-stream"})),u2=URL.createObjectURL(new Blob([ts],{type:"application/octet-stream"}));
   out.innerHTML=(baked?'<p class="status ok"><span class="dot"></span>焼き込みピッチを検出しました：'+esc(last.name)+'</p>':'<p class="status warn"><span class="dot"></span>ピッチが焼き込まれていません。ノートと歌詞だけになります（先にスクリプトを実行して別名保存した .svp を入れてください）。</p>')+
    '<div class="tracks">'+cards+'</div>'+
