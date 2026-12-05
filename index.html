@@ -151,6 +151,7 @@ footer{margin:56px 0 0;padding:22px 0 36px;border-top:1px solid var(--line);font
 <li>移せるのはノート・歌詞・ピッチ（音程）です。ラウドネス・テンション・ブレシネス・ボーカルモードなどは対応するパラメータがないため移せません。</li>
 <li>ノートは SynthV の楽譜どおりに書き出します（「装飾ノートをまとめる」をオンにした場合を除く）。ただし英語など、かな以外の歌詞の後ろの伸ばし（「-」）は CeVIO ／ VoiSona では無音になるため、前のノートにつなげて1つの長いノートにします（音程はピッチ線で渡るので変わりません）。VoiSona 用では英語の歌詞を VoiSona と同じ大文字表記にします。</li>
 <li>「br」や「ry」「aha」「eha」「oha」「uha」など SynthV 独自の記号ノートは、CeVIO ／ VoiSona では機能しないため除外します。</li>
+<li><b>SynthV で音素を編集したノートは、編集した音素どおりに書き出します。</b>CeVIO 用では音素（Phonetic）をそのまま指定し、歌詞も音素から作り直します。</li>
 <li>音素で語尾に子音を足したノート（例：「で」に d e s）は、VoiSona では「です’」（全角アポストロフィで母音を落とす書き方）に、CeVIO では歌詞「です」＋音素「d,e,s」に変換します。後ろに伸ばし（「-」）が続く場合は、子音が伸ばしの最後に来るよう1つのノートにまとめます。「.d a cl」のような音素直接入力はかなに直します。英語ノートに音素指定がある場合（例：「Toe」に t ow sh）は、日本語の音に置き換えて「とし」のようにかなで書き出します。</li>
 <li>ノートの外側（フレーズ終わりの後ろ・ブレス区間）の SynthV ピッチは書き出さず、語尾は最後の音程を少しだけ保持します。</li>
 <li>「フレーズ末尾の跳ね上がり・落ち込みを抑える」（標準オン）：フレーズ最後のノートの終わり 0.12 秒で、楽譜の音に一度届いたあと ±1 半音より外れる部分を抑えます。SynthV では声が消えかけて聞こえない部分ですが、CeVIO ／ VoiSona でははっきり歌われて「音が飛ぶ」原因になります。</li>
@@ -452,7 +453,7 @@ footer{margin:56px 0 0;padding:22px 0 36px;border-top:1px solid var(--line);font
       var refs = [{ ref: t.mainRef, group: t.mainGroup }];
       (t.groups || []).forEach(function (r) { refs.push({ ref: r, group: lib[r.groupID] }); });
 
-      var notes = [], points = [], dropped = 0, bakedPoints = 0, codas = 0, engConverted = 0;
+      var notes = [], points = [], dropped = 0, bakedPoints = 0, codas = 0, engConverted = 0, phonEdited = 0;
       refs.forEach(function (rg) {
         var g = rg.group, r = rg.ref || {};
         if (!g || !g.notes || g.notes.length === 0) return;
@@ -469,15 +470,16 @@ footer{margin:56px 0 0;padding:22px 0 36px;border-top:1px solid var(--line);font
           var phon = coda ? String(phSrc).trim().split(/[\s,]+/).filter(Boolean).join(",") : null;
           // 音素指定で語尾子音を足している場合、歌詞は音素から作り直す
           // （例: 歌詞「てっぷ」+ 音素 t e cl p →「てっ」+ 語尾 p。歌詞のまま足すと「てっぷぷ’」になる）
-          if (coda && ly !== "ー") {
-            var baseToks = String(phSrc).trim().split(/[\s,]+/).filter(Boolean).slice(0, -1);
-            var baseKana = phonemesToKana(baseToks.join(" "));
-            if (baseKana && !/^[A-Za-z']+$/.test(ly)) ly = baseKana;
+          // 音素を編集したノートは、編集した音素どおりに出す（歌詞は音素から作り直し、CeVIO には音素も指定）
+          if (n.phonemes && ly !== "ー" && !/^[A-Za-z']+$/.test(ly)) {
+            var allToks = String(n.phonemes).trim().split(/[\s,]+/).filter(Boolean);
+            var baseKana = phonemesToKana((coda ? allToks.slice(0, -1) : allToks).join(" "));
+            if (baseKana) { ly = baseKana; phon = allToks.join(","); phonEdited++; }
           }
           if (ly !== "ー" && n.phonemes && /^[A-Za-z']+$/.test(ly)) {
             var ja = englishToJaPhonemes(n.phonemes), toks = ja.split(" ");
             coda = codaOf(ja);
-            phon = coda ? toks.join(",") : null;
+            phon = toks.join(",");
             var kana = phonemesToKana(coda ? toks.slice(0, -1).join(" ") : ja);
             if (kana) { ly = kana; engConverted++; }
           }
@@ -512,7 +514,7 @@ footer{margin:56px 0 0;padding:22px 0 36px;border-top:1px solid var(--line);font
       points.sort(function (a, b) { return a.sec - b.sec; });
       points = clipToNotes(points, fixed, axis);
       tracks.push({ name: t.name || ("Track " + (tracks.length + 1)), notes: fixed, points: points,
-                    stats: { notes: fixed.length, codas: codas, engConverted: engConverted, droppedBreath: dropped, trimmedOverlaps: trimmed, pitchPoints: bakedPoints } });
+                    stats: { notes: fixed.length, codas: codas, engConverted: engConverted, phonEdited: phonEdited, droppedBreath: dropped, trimmedOverlaps: trimmed, pitchPoints: bakedPoints } });
     });
     tracks.forEach(function (tr) { attachConsonantNotes(tr); });
     tracks.forEach(function (tr) { joinForeignExtensions(tr); });
@@ -574,7 +576,7 @@ footer{margin:56px 0 0;padding:22px 0 36px;border-top:1px solid var(--line);font
         if (e <= s) e = s + 1;
         return '<Note Clock="' + s + '" PitchStep="' + (((n.key % 12) + 12) % 12) + '" PitchOctave="' +
           (Math.floor(n.key / 12) - 1) + '" Duration="' + (e - s) + '" Lyric="' + xmlEsc(n.lyric + (n.coda || "")) + '"' +
-          (n.coda && n.phon ? ' Phonetic="' + xmlEsc(n.phon) + '"' : '') + '/>';
+          (n.phon ? ' Phonetic="' + xmlEsc(n.phon) + '"' : '') + '/>';
       }).join("\n");
 
       var paramXml = "";
