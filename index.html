@@ -784,7 +784,7 @@ function run(){
   const u1=URL.createObjectURL(new Blob([ccs],{type:"application/octet-stream"})),u2=URL.createObjectURL(new Blob([ts],{type:"application/octet-stream"}));
   out.innerHTML=(baked?'<p class="status ok"><span class="dot"></span>焼き込みピッチを検出しました：'+esc(last.name)+'</p>':'<p class="status warn"><span class="dot"></span>ピッチが焼き込まれていません。ノートと歌詞だけになります（先にスクリプトを実行して別名保存した .svp を入れてください）。</p>')+
    '<div class="tracks">'+cards+'</div>'+
-   (dl?'<div class="saves"><button class="btn" id="savezip" type="button">.ccs と .tssln をまとめて保存（zip）</button></div><p id="savemsg" class="savemsg"></p>'
+   (dl?'<div class="saves"><button class="btn" id="savezip" type="button">.ccs と .tssln をまとめて保存（zip）</button><a class="btn ghost" href="https://chichiretro.github.io/svp2cevio/">zip なしで1つずつ保存（公開ページを開く）</a></div><p class="savemsg">Claude のアーティファクト内では .ccs ／ .tssln を直接保存できない仕様のため zip になります。1つずつ保存したいときは公開ページで同じ変換ができます。</p><p id="savemsg" class="savemsg"></p>'
       :'<div class="saves"><a class="btn teal" download="'+esc(base)+'.ccs" href="'+u1+'">CeVIO AI 用（.ccs）を保存</a><a class="btn" download="'+esc(base)+'.tssln" href="'+u2+'">VoiSona 用（.tssln）を保存</a></div>');
   if(dl){$("savezip").onclick=()=>{const msg=$("savemsg");msg.textContent="";
     const z=makeZip([[base+".ccs",new TextEncoder().encode(ccs)],[base+".tssln",ts]]);
