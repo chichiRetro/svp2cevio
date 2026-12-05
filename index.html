@@ -267,7 +267,7 @@ footer{margin:56px 0 0;padding:22px 0 36px;border-top:1px solid var(--line);font
   // SV の音素指定で語尾に子音を足しているノート（例: 「で」= d e s）を検出し、
   // その子音を表すかな（す・し・く…）を返す。VoiSona では「です’」のように
   // 全角アポストロフィで母音を落として再現する。
-  var CODA_KANA = { s: "す", sh: "し", k: "く", t: "つ", ts: "つ", ch: "ち", p: "ぷ", f: "ふ", h: "ふ" };
+  var CODA_KANA = { s: "す", sh: "し", k: "く", t: "つ", ts: "つ", ch: "ち", p: "ぷ", f: "ふ", h: "ふ", b: "ぶ", d: "ど", g: "ぐ", z: "ず", m: "む", r: "る" };
   var VOWELS = { a: 1, i: 1, u: 1, e: 1, o: 1, N: 1, cl: 1 };
   function codaOf(phonemes) {
     var ph = String(phonemes || "").trim().split(/[\s,]+/).filter(Boolean);
@@ -395,6 +395,50 @@ footer{margin:56px 0 0;padding:22px 0 36px;border-top:1px solid var(--line);font
     }).join(" ");
   }
 
+
+  // かな → 日本語音素（CeVIO の音素指定用）。片仮名も可
+  var KANA2PH = null;
+  function kanaToPhonemes(str) {
+    if (!KANA2PH) {
+      KANA2PH = {};
+      var vs = ["a", "i", "u", "e", "o"];
+      Object.keys(KROW).forEach(function (c) {
+        KROW[c].forEach(function (k, i) { if (!KANA2PH[k]) KANA2PH[k] = (c ? c + "," : "") + vs[i]; });
+      });
+      KANA2PH["っ"] = "cl"; KANA2PH["ん"] = "N"; KANA2PH["を"] = "o";
+    }
+    var h = String(str).replace(/[\u30a1-\u30f6]/g, function (ch) { return String.fromCharCode(ch.charCodeAt(0) - 0x60); });
+    var out = [];
+    for (var i = 0; i < h.length;) {
+      var two = h.substr(i, 2), one = h.charAt(i);
+      if (two.length === 2 && KANA2PH[two]) { out.push(KANA2PH[two]); i += 2; }
+      else if (KANA2PH[one]) { out.push(KANA2PH[one]); i += 1; }
+      else if (one === "ー") { i += 1; }
+      else return null;
+    }
+    return out.join(",");
+  }
+
+  // 子音だけの音素指定ノート（例: 「プ」に p だけ = u を落とした「プ」）は、
+  // 前のノートの語尾子音としてまとめる（VoiSona はノートに母音が必須、CeVIO も u が付いてしまうため）
+  function attachConsonantNotes(tr) {
+    var out = [], attached = 0;
+    tr.notes.forEach(function (n) {
+      var prev = out[out.length - 1];
+      if (n.consOnly && prev && n.start - prev.end <= 0 && !prev.coda) {
+        var kana = CODA_KANA[n.consOnly];
+        if (kana) {
+          var base = prev.phon || kanaToPhonemes(prev.lyric);
+          prev.end = n.end; prev.coda = kana;
+          prev.phon = base ? base + "," + n.consOnly : null;
+          attached++; return;
+        }
+      }
+      out.push(n);
+    });
+    tr.notes = out; tr.stats.notes = out.length; tr.stats.attachedConsonants = attached;
+  }
+
   // ---- SVP 解析 ----
   function parseSvp(text, opts) {
     var d = JSON.parse(text.replace(/\u0000+$/, ""));
@@ -423,6 +467,13 @@ footer{margin:56px 0 0;padding:22px 0 36px;border-top:1px solid var(--line);font
           var coda = ly !== "ー" ? codaOf(phSrc) : null;
           // 英語ノートに音素指定がある場合は、日本語音素に置き換えてかなにする
           var phon = coda ? String(phSrc).trim().split(/[\s,]+/).filter(Boolean).join(",") : null;
+          // 音素指定で語尾子音を足している場合、歌詞は音素から作り直す
+          // （例: 歌詞「てっぷ」+ 音素 t e cl p →「てっ」+ 語尾 p。歌詞のまま足すと「てっぷぷ’」になる）
+          if (coda && ly !== "ー") {
+            var baseToks = String(phSrc).trim().split(/[\s,]+/).filter(Boolean).slice(0, -1);
+            var baseKana = phonemesToKana(baseToks.join(" "));
+            if (baseKana && !/^[A-Za-z']+$/.test(ly)) ly = baseKana;
+          }
           if (ly !== "ー" && n.phonemes && /^[A-Za-z']+$/.test(ly)) {
             var ja = englishToJaPhonemes(n.phonemes), toks = ja.split(" ");
             coda = codaOf(ja);
@@ -431,7 +482,9 @@ footer{margin:56px 0 0;padding:22px 0 36px;border-top:1px solid var(--line);font
             if (kana) { ly = kana; engConverted++; }
           }
           if (coda) codas++;
-          notes.push({ start: n.onset + off, end: n.onset + n.duration + off, key: n.pitch + pOff, lyric: ly, coda: coda, phon: phon });
+          var phToks = String(phSrc || "").trim().split(/[\s,]+/).filter(Boolean);
+          var consOnly = (n.phonemes && phToks.length === 1 && !VOWELS[phToks[0]] && CODA_KANA[phToks[0]]) ? phToks[0] : null;
+          notes.push({ start: n.onset + off, end: n.onset + n.duration + off, key: n.pitch + pOff, lyric: ly, coda: coda, phon: phon, consOnly: consOnly });
         });
 
         // スクリプトと同じルール: b 以前に始まった最後のノート（無ければ先頭）
@@ -461,6 +514,7 @@ footer{margin:56px 0 0;padding:22px 0 36px;border-top:1px solid var(--line);font
       tracks.push({ name: t.name || ("Track " + (tracks.length + 1)), notes: fixed, points: points,
                     stats: { notes: fixed.length, codas: codas, engConverted: engConverted, droppedBreath: dropped, trimmedOverlaps: trimmed, pitchPoints: bakedPoints } });
     });
+    tracks.forEach(function (tr) { attachConsonantNotes(tr); });
     tracks.forEach(function (tr) { joinForeignExtensions(tr); });
     if (!opts || opts.tameTails !== false) tracks.forEach(function (tr) { tameTails(tr, axis); });
     tracks.forEach(function (tr) { tidyScore(tr, axis, !!(opts && opts.snapKeys), !(opts && opts.tidy === false)); });
